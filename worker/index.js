@@ -89,6 +89,29 @@ async function mailApi(path, url, request, env) {
     return await graphList(g, token, { ConsistencyLevel: "eventual" });
   }
 
+  if (path === "/api/mail/message") {
+    const id = url.searchParams.get("id") || "";
+    if (!id) return json({ error: "Keine Mail-ID." }, 400);
+    const g = "https://graph.microsoft.com/v1.0/users/" + encodeURIComponent(mailbox) +
+      "/messages/" + encodeURIComponent(id) + "?$select=id,subject,from,receivedDateTime,body,bodyPreview";
+    const r = await fetch(g, { headers: { Authorization: "Bearer " + token } });
+    if (!r.ok) {
+      const t = await r.text();
+      return json({ error: "Microsoft Graph: " + r.status, detail: t.slice(0, 500) }, 502);
+    }
+    const m = await r.json();
+    return json({
+      id: m.id,
+      betreff: m.subject || "",
+      von: m.from && m.from.emailAddress ? (m.from.emailAddress.name || "") : "",
+      vonAdresse: m.from && m.from.emailAddress ? (m.from.emailAddress.address || "") : "",
+      datum: m.receivedDateTime || "",
+      bodyType: m.body && m.body.contentType ? m.body.contentType : "text",
+      body: m.body && m.body.content ? m.body.content : "",
+      vorschau: m.bodyPreview || ""
+    });
+  }
+
   return json({ error: "Unbekannter Endpunkt." }, 404);
 }
 

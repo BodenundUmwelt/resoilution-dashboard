@@ -2,3 +2,9 @@ node_modules
 .wrangler
 .dev.vars
 .DS_Store
+
+# Daten-/Export-Dateien, nicht ins Repo (nur lokal / fuer den SQL-Editor)
+artifact-export/
+import-stammdaten.sql
+import-stammdaten.txt
+projekt-f05-zement.sql

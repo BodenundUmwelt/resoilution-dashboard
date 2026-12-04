@@ -1,6 +1,10 @@
 worker
 wrangler.jsonc
 schema.sql
+import-stammdaten.sql
+*.sql
+artifact-export
+artifact-export/**
 SETUP.md
 .git
 .gitignore
