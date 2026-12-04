@@ -180,6 +180,31 @@
   .pfActions{margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
   a.btn.sm{text-decoration:none;display:inline-flex;align-items:center}
   @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+  /* CE-Kennzeichnung */
+  .ce-sec{margin:22px 0 10px;font-family:var(--f-mono);font-size:.74rem;letter-spacing:.07em;text-transform:uppercase;color:var(--s2);font-weight:700}
+  .ceq{border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:8px 0;background:var(--card,rgba(255,255,255,.02))}
+  .ceq .q{font-weight:600;margin-bottom:6px;display:flex;gap:8px;align-items:flex-start}
+  .ceq .q .qn{color:var(--muted);font-family:var(--f-mono);font-size:.82rem;flex:none}
+  .ceq .qrow{display:flex;gap:8px;align-items:flex-start}
+  .ceq textarea{flex:1;min-height:52px;box-sizing:border-box;background:var(--inp,#232c26);border:1px solid var(--line,#3c4a40);border-radius:8px;padding:9px;color:inherit;font:inherit;resize:vertical}
+  .micbtn{flex:none;width:40px;height:40px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--muted);font-size:1.1rem;cursor:pointer}
+  .micbtn.rec{background:#e0574722;border-color:#e05747;color:#e05747;animation:cepulse 1.1s infinite}
+  @keyframes cepulse{0%,100%{opacity:1}50%{opacity:.5}}
+  .cedoc{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap;border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:6px 0}
+  /* Zeitachse */
+  .tl{margin:10px 0 4px;padding-left:4px}
+  .tl-node{position:relative;padding:0 0 16px 26px;border-left:2px solid var(--line);margin-left:7px}
+  .tl-node:last-child{border-left-color:transparent}
+  .tl-dot{position:absolute;left:-9px;top:1px;width:16px;height:16px;border-radius:50%;border:2px solid var(--bg,#131814);background:var(--muted)}
+  .tl-dot.plan{background:#9aa4b2}.tl-dot.sent{background:var(--s3,#d7a53b)}.tl-dot.done{background:var(--s1,#6fc79c)}
+  .tl-card{background:var(--card,rgba(255,255,255,.02));border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+  .tl-card .tl-h{display:flex;justify-content:space-between;gap:8px;align-items:baseline;flex-wrap:wrap}
+  .tl-card .tl-h b{font-size:.98rem}
+  .tl-meta{display:flex;gap:14px;flex-wrap:wrap;color:var(--muted);font-size:.86rem;margin-top:4px}
+  .tl-meta b{color:inherit}
+  .tl-prog{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+  .tl-prog .chipres{border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:.82rem;color:var(--muted)}
+  .tl-prog .chipres.has{background:var(--s1,#6fc79c)22;border-color:var(--s1,#6fc79c);color:inherit}
 </style>
 
 <div class="app">
@@ -195,6 +220,7 @@
       <a href="#rechnungen" data-r="rechnungen">Rechnungen <span class="cnt" id="c-rechnungen"></span></a>
       <a href="#stunden" data-r="stunden">Stunden <span class="cnt" id="c-stunden"></span></a>
       <a href="#fdb" data-r="fdb">Forschungsdatenbank</a>
+      <a href="#ce" data-r="ce">CE-Kennzeichnung</a>
       <a href="#assistent" data-r="assistent">Assistent</a>
       <a href="#onboarding" data-r="onboarding">Onboarding</a>
       <a href="#postfach" data-r="postfach">Postfach</a>
@@ -226,8 +252,8 @@ const MATERIAL = ["Grundsubstrat","Zuschlagstoff","Mischung / Behandlungsvariant
 const SET_COLORS = ["s1","s2","s3","s4"];
 
 const TEAM_DEFAULT = ["Selina","Nadi","Paul","Vitus","Philipp","Harry","Sven"];
-const S = { projekte:[], proben:[], lieferanten:[], analysen:[], labore:[], auswertungen:[], notizen:[], kunden:[], produkte:[], angebote:[], rechnungen:[], stunden:[], firma:null, angFilter:{q:"",status:""}, rechFilter:{q:"",status:""}, sFilter:{q:"",wer:"",von:"",bis:""}, ki:{regeln:""}, team:TEAM_DEFAULT.slice(),
-  meId:null, canWrite:null, readOnly:false, assets:null, sample:null, user:null, db:null,
+const S = { projekte:[], proben:[], lieferanten:[], analysen:[], labore:[], auswertungen:[], notizen:[], kunden:[], produkte:[], angebote:[], rechnungen:[], stunden:[], ce:[], firma:null, angFilter:{q:"",status:""}, rechFilter:{q:"",status:""}, sFilter:{q:"",wer:"",von:"",bis:""}, ki:{regeln:""}, team:TEAM_DEFAULT.slice(),
+  meId:null, role:"", canWrite:null, readOnly:false, assets:null, sample:null, user:null, db:null, ceSel:"",
   loaded:{}, filter:{q:"",projekt:"",status:"",labor:""}, kFilter:{q:"",land:""}, pFilter:{q:""}, aFilter:{projekt:"",kategorie:""}, kiSel:{projekt:"",set:""}, kiBusy:false, kiText:"", kiCtl:null };
 
 const $ = s => document.querySelector(s);
@@ -306,7 +332,7 @@ async function boot(){
   try {
     const [db,user,assets,sample] = await Promise.all(["db","user","assets","sample"].map(n=>window.claude&&window.claude.use? window.claude.use(n).catch(()=>null) : Promise.resolve(null)));
     S.db=db; S.user=user; S.assets=assets; S.sample=sample; S.dbTried=true;
-    if(user){ try{ S.meId=await user.id(); }catch(e){} try{ S.canWrite=await user.can("data.write"); }catch(e){} try{ const me=await user.me(); $("#who").textContent = me.name? "Angemeldet als "+me.name : ""; }catch(e){} }
+    if(user){ try{ S.meId=await user.id(); }catch(e){} try{ S.canWrite=await user.can("data.write"); }catch(e){} try{ const me=await user.me(); S.role=me.role||""; $("#who").textContent = me.name? "Angemeldet als "+me.name : ""; }catch(e){} }
     if(db){
       subscribe("projekte","projekte");
       subscribe("proben","proben");
@@ -320,6 +346,7 @@ async function boot(){
       subscribe("angebote","angebote");
       subscribe("rechnungen","rechnungen");
       subscribe("stunden","stunden");
+      subscribe("ce","ce");
       db.collection("einstellungen").onSnapshot(snap=>{ const d=snap.docs.find(x=>x.id==="ki"); S.ki = d? clone(d.data()) : {regeln:""}; const t=snap.docs.find(x=>x.id==="team"); const tm=t&&t.data().mitglieder; S.team = Array.isArray(tm)&&tm.length? tm.slice() : TEAM_DEFAULT.slice(); const fr=snap.docs.find(x=>x.id==="firma"); S.firma = fr? fr.data() : null; S.loaded.ki=true; render(); }, ()=>{});
     }
     clearTimeout(slow); S.slow=false;
@@ -328,8 +355,12 @@ async function boot(){
 }
 
 // ---------- Routing ----------
-const ROUTES = ["uebersicht","projekte","kunden","lieferanten","produkte","angebote","rechnungen","stunden","fdb","proben","analysen","labore","auswertung","assistent","onboarding","postfach"];
-const route = () => { const h=(location.hash||"").slice(1); return ROUTES.includes(h)? h : "uebersicht"; };
+const ROUTES = ["uebersicht","projekte","kunden","lieferanten","produkte","angebote","rechnungen","stunden","fdb","proben","analysen","labore","auswertung","ce","assistent","onboarding","postfach"];
+// Externe Rolle (z.B. Sven): nur Forschungsdatenbank und CE-Kennzeichnung
+const isExtern = () => S.role==="extern";
+const EXTERN_OK = ["fdb","proben","analysen","labore","auswertung","ce"];
+const routeAllowed = r => !isExtern() || EXTERN_OK.includes(r);
+const route = () => { const h=(location.hash||"").slice(1); const r = ROUTES.includes(h)? h : (isExtern()?"ce":"uebersicht"); return routeAllowed(r)? r : (isExtern()?"ce":"uebersicht"); };
 window.addEventListener("hashchange", ()=>{ render(); window.scrollTo(0,0); });
 document.addEventListener("change", e=>{
   const cb = e.target.closest && e.target.closest(".ob-task input[type=checkbox]");
@@ -351,12 +382,15 @@ const FDB_GROUP = ["fdb","proben","analysen","labore","auswertung"];
 function render(){
   const r = route();
   const activeNav = FDB_GROUP.includes(r)? "fdb" : r;
-  document.querySelectorAll("#nav a").forEach(a=>a.classList.toggle("on", a.dataset.r===activeNav));
+  document.querySelectorAll("#nav a").forEach(a=>{
+    a.classList.toggle("on", a.dataset.r===activeNav);
+    a.style.display = (isExtern() && a.dataset.r!=="fdb" && a.dataset.r!=="ce") ? "none" : "";
+  });
   const cnt = {projekte:S.projekte.length, kunden:S.kunden.length, lieferanten:S.lieferanten.length, produkte:S.produkte.length, angebote:S.angebote.length, rechnungen:S.rechnungen.length, stunden:S.stunden.length};
   for(const k in cnt){ const el=$("#c-"+k); if(el) el.textContent = cnt[k]||""; }
   const v=$("#view");
   const ae=document.activeElement; const keep = ae && ae.id && v.contains(ae) ? {id:ae.id, pos: (()=>{try{return ae.selectionStart}catch(e){return null}})()} : null;
-  const view = ({uebersicht:vUebersicht, projekte:vProjekte, proben:vProben, lieferanten:vLieferanten, analysen:vAnalysen, labore:vLabore, auswertung:vAuswertung, assistent:vAssistent, kunden:vKunden, produkte:vProdukte, angebote:vAngebote, rechnungen:vRechnungen, stunden:vStunden, fdb:vFdb, onboarding:vOnboarding, postfach:vPostfach}[r])();
+  const view = ({uebersicht:vUebersicht, projekte:vProjekte, proben:vProben, lieferanten:vLieferanten, analysen:vAnalysen, labore:vLabore, auswertung:vAuswertung, ce:vCe, assistent:vAssistent, kunden:vKunden, produkte:vProdukte, angebote:vAngebote, rechnungen:vRechnungen, stunden:vStunden, fdb:vFdb, onboarding:vOnboarding, postfach:vPostfach}[r])();
   v.innerHTML = banner() + (FDB_GROUP.includes(r)? fdbSubnav(r) : "") + view;
   if(keep){ const el=document.getElementById(keep.id); if(el){ el.focus(); if(keep.pos!=null) try{el.setSelectionRange(keep.pos,keep.pos)}catch(e){} } }
 }
@@ -438,20 +472,6 @@ function vOnboarding(){
       ${task('zb','Freigabe für Forschungsdatenbank und Untersuchungs-Übersicht erhalten','Die Freigabe bekommst du von <b>Selina oder Philipp</b>. Frag kurz bei ihnen nach.')}
       ${task('zc','reSoilution-E-Mail-Adresse einrichten lassen','Deine reSoilution-Adresse legen dir <b>Selina oder Philipp</b> an. Sag ihnen Bescheid.')}
       ${task('zd','Die <a href="'+A+'12pX36jEA4J4kePfYEJwo7" target="_blank" rel="noopener">Perspektiven-Übersicht</a> lesen, damit du das große Ganze kennst')}
-    </div>
-  </div>
-
-  <div class="panel ob-panel" style="margin-top:22px;border-left:4px solid var(--s2)">
-    <div class="ob-phead"><div class="ob-k" style="color:var(--s2)">Schwerpunkt der wissenschaftlichen Leitung</div><span class="ob-pill" style="background:var(--s2-soft);color:var(--s2)">erster Baustein</span></div>
-    <h3>CE-Kennzeichnung der Produkte</h3>
-    <p class="ob-lead">Damit wir Diatomit und Zeolith europaweit als Düngeprodukt in Verkehr bringen dürfen, brauchen sie die CE-Kennzeichnung. Das ist von Anfang an eine der wichtigsten Aufgaben der wissenschaftlichen Leitung.</p>
-    <div class="ob-tasks">
-      ${task('ce1','Die beiden Produkte in die EU-Düngeprodukteverordnung (EU) 2019/1009 einordnen','Die Verordnung (EU) 2019/1009 gilt seit dem 16. Juli 2022 und hat die alte Verordnung (EG) 2003/2003 abgelöst. Sie regelt, wie Düngeprodukte die CE-Kennzeichnung bekommen und europaweit in Verkehr gebracht werden dürfen.')}
-      ${task('ce2','Die Produktfunktionskategorie bestimmen: anorganischer Bodenhilfsstoff (PFC 3(B)) ist noch zu prüfen','Ob Diatomit und Zeolith als anorganischer Bodenhilfsstoff (PFC 3(B)) gelten, müssen wir noch sauber prüfen. Diese Einordnung legt fest, welche Anforderungen und Grenzwerte gelten.')}
-      ${task('ce3','Die Komponentenmaterial-Kategorie (CMC) für Diatomit und Zeolith klären')}
-      ${task('ce4','Je Produkt entscheiden: nationaler Weg über die DüMV 2012 oder EU-Weg mit CE-Kennzeichnung','Nicht jedes Produkt muss den EU-Weg gehen. Der nationale Weg über die Düngemittelverordnung (DüMV) 2012 ist die Alternative. Das entscheiden wir je Produkt.')}
-      ${task('ce5','Das passende Konformitätsbewertungsverfahren festlegen und die Grenzwerte prüfen, besonders die Schwermetalle')}
-      ${task('ce6','Technische Dokumentation und EU-Konformitätserklärung vorbereiten')}
     </div>
   </div>
 
@@ -690,18 +710,24 @@ function showProbe(id){
 
   if(s){ h += '<div class="set" style="margin-top:12px"><dl><dt>Forschungsfrage</dt><dd>'+esc(s.frage||"–")+'</dd><dt>Erwartung</dt><dd>'+esc(s.erwartung||"–")+'</dd><dt>Analysen</dt><dd>'+(s.analysen||[]).map(c=>'<span class="chip" data-ana="'+esc(c)+'" tabindex="0">'+esc(c)+'</span>').join("")+'</dd></dl></div>'; }
 
+  // Weg der Probe (grafische Zeitachse)
+  h += sectionH("Weg der Probe");
+  h += timelineHtml(p);
+
   // Laboraufträge
   h += sectionH("Laboraufträge");
   const auf = p.auftraege||[];
-  if(auf.length){ h += '<div class="tw"><table class="t"><thead><tr><th>Labor</th><th>Analysen</th><th>Versandt</th><th>Status</th><th></th></tr></thead><tbody>';
-    auf.forEach((a,i)=>{ const l=lab(a.labor); h += '<tr><td>'+esc(l?l.name:"–")+'</td><td>'+(a.analysen||[]).map(c=>'<span class="chip" data-ana="'+esc(c)+'" tabindex="0">'+esc(c)+'</span>').join("")+'</td><td>'+fmtD(a.versand)+'</td><td>'+(canW()? '<select data-aufstatus="'+i+'" aria-label="Status Auftrag">'+AUF_STATUS.map(x=>'<option '+(a.status===x[0]?"selected":"")+'>'+x[0]+'</option>').join("")+'</select>' : pill(a.status,AUF_STATUS))+'</td><td>'+(canW()?'<button class="btn ghost sm" data-delauf="'+i+'">entfernen</button>':'')+'</td></tr>'; });
+  if(auf.length){ h += '<div class="tw"><table class="t"><thead><tr><th>Labor</th><th>Analysen</th><th class="num">Menge (g)</th><th>Versandt</th><th>Erwartet</th><th>Status</th><th></th></tr></thead><tbody>';
+    auf.forEach((a,i)=>{ const l=lab(a.labor); h += '<tr><td>'+esc(l?l.name:"–")+'</td><td>'+(a.analysen||[]).map(c=>'<span class="chip" data-ana="'+esc(c)+'" tabindex="0">'+esc(c)+'</span>').join("")+'</td><td class="num">'+(a.gramm?esc(a.gramm):"–")+'</td><td>'+fmtD(a.versand)+'</td><td>'+fmtD(a.erwartet)+'</td><td>'+(canW()? '<select data-aufstatus="'+i+'" aria-label="Status Auftrag">'+AUF_STATUS.map(x=>'<option '+(a.status===x[0]?"selected":"")+'>'+x[0]+'</option>').join("")+'</select>' : pill(a.status,AUF_STATUS))+'</td><td>'+(canW()?'<button class="btn ghost sm" data-delauf="'+i+'">entfernen</button>':'')+'</td></tr>'; });
     h += '</tbody></table></div>'; }
   else h += '<div class="sub" style="margin-bottom:6px">Noch keine Laboraufträge.</div>';
   if(canW()){
     if(s && (s.analysen||[]).length) h += '<button class="btn ghost sm" id="autoAuf" style="margin-top:8px">Aufträge aus Analyseset anlegen</button> ';
     h += '<div class="inline auf"><div class="f"><label for="na-lab">Labor</label><select id="na-lab">'+S.labore.map(l=>'<option value="'+esc(l.id)+'">'+esc(l.name)+'</option>').join("")+'</select></div>'
       + '<div class="f"><label for="na-an">Analysen (Kürzel, mit Komma)</label><input id="na-an" placeholder="z.B. WK, kf"></div>'
+      + '<div class="f"><label for="na-gramm">Menge (g)</label><input id="na-gramm" inputmode="decimal" placeholder="z.B. 500"></div>'
       + '<div class="f"><label for="na-vers">Versanddatum</label><input id="na-vers" type="date"></div>'
+      + '<div class="f"><label for="na-erw">Ergebnis erwartet</label><input id="na-erw" type="date"></div>'
       + '<div class="f"><label for="na-st">Status</label><select id="na-st">'+AUF_STATUS.map(x=>'<option>'+x[0]+'</option>').join("")+'</select></div>'
       + '<button class="btn sm" id="addAuf">Hinzufügen</button></div>';
   }
@@ -758,7 +784,7 @@ function showProbe(id){
   if(fdrop){ ["dragenter","dragover"].forEach(ev=>fdrop.addEventListener(ev,e=>{ e.preventDefault(); fdrop.classList.add("drag"); })); fdrop.addEventListener("dragleave",e=>{ if(!fdrop.contains(e.relatedTarget)) fdrop.classList.remove("drag"); }); fdrop.addEventListener("drop",e=>{ e.preventDefault(); fdrop.classList.remove("drag"); if(e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files.length) uploadFotos(e.dataTransfer.files); }); }
   document.querySelectorAll("#modalRoot [data-delfoto]").forEach(el=>el.onclick=()=>{ save(d=>{ (d.fotos||[]).splice(+el.dataset.delfoto,1); },"Foto entfernt").then(()=>showProbe(id)); });
   if(q("#editP")) q("#editP").onclick = ()=>editProbe(id);
-  if(q("#addAuf")) q("#addAuf").onclick = ()=>{ const an=q("#na-an").value.split(/[,\s]+/).map(x=>x.trim()).filter(Boolean); if(!an.length){ toast("Bitte Analysen angeben."); return; } const st=q("#na-st").value; save(d=>{ d.auftraege=d.auftraege||[]; d.auftraege.push({labor:q("#na-lab").value, analysen:an, versand:q("#na-vers").value, status:st}); if(st==="versandt"&&(d.status==="eingegangen"||d.status==="in Vorbereitung")) d.status="beim Labor"; },"Auftrag angelegt"); };
+  if(q("#addAuf")) q("#addAuf").onclick = ()=>{ const an=q("#na-an").value.split(/[,\s]+/).map(x=>x.trim()).filter(Boolean); if(!an.length){ toast("Bitte Analysen angeben."); return; } const st=q("#na-st").value; save(d=>{ d.auftraege=d.auftraege||[]; d.auftraege.push({labor:q("#na-lab").value, analysen:an, gramm:q("#na-gramm").value.trim(), versand:q("#na-vers").value, erwartet:q("#na-erw").value, status:st}); if(st==="versandt"&&(d.status==="eingegangen"||d.status==="in Vorbereitung")) d.status="beim Labor"; },"Auftrag angelegt"); };
   if(q("#autoAuf")) q("#autoAuf").onclick = ()=>{ const groups={}; (s.analysen||[]).forEach(c=>{ const a=ana(c); const l=a&&a.labor? a.labor : "offen"; (groups[l]=groups[l]||[]).push(c); });
     if(groups.offen){ toast("Für "+groups.offen.join(", ")+" ist kein Labor hinterlegt."); }
     save(d=>{ d.auftraege=d.auftraege||[]; Object.keys(groups).filter(k=>k!=="offen").forEach(l=>{ if(!d.auftraege.some(a=>a.labor===l)) d.auftraege.push({labor:l, analysen:groups[l], versand:"", status:"geplant"}); }); },"Aufträge angelegt"); };
@@ -1070,6 +1096,156 @@ function vFdb(){
   h += '<div class="proj">'+cards.map(c=>'<a class="pcard" style="--sc:'+c[4]+';text-decoration:none;color:inherit;display:block" href="'+c[0]+'"><span class="mono" style="color:var(--muted)">'+c[2]+'</span><h3>'+esc(c[1])+'</h3><p>'+esc(c[3])+'</p></a>').join("")+'</div>';
   return h;
 }
+
+// ---------- Ansicht: CE-Kennzeichnung ----------
+const CE_STATUS = [["offen","p-mute"],["in Arbeit","p-warn"],["bereit","p-s1"]];
+const CE_FRAGEN = [
+  { nr:1, titel:"Herkunft & Lagerstätte", fragen:[
+    { nr:"1.1", text:"Name, Ort und Land der Lagerstätte. Abbaugenehmigung vorhanden?" },
+    { nr:"1.2", text:"Eine Abbaustelle oder mehrere? Wird Material verschiedener Stellen gemischt?" },
+    { nr:"1.3", text:"Mineralogie: Klinoptilolith-Gehalt in %?" },
+    { nr:"1.4", text:"Welche Begleitminerale (Quarz, Cristobalit, Feldspat, Tonminerale)?" },
+    { nr:"1.5", text:"Ist Erionit sicher ausgeschlossen? Gibt es dafür einen Nachweis?" }
+  ]},
+  { nr:2, titel:"Verarbeitung & Behandlung", fragen:[
+    { nr:"2.1", text:"Welche Prozessschritte gibt es: Brechen, Mahlen, Sieben, Trocknen, Entstauben?" },
+    { nr:"2.2", text:"Trocknungstemperatur? Gibt es eine thermische Aktivierung?" },
+    { nr:"2.3", text:"Gibt es irgendeine chemische Behandlung: Säure, Beladung mit Na, NH₄ oder K, Beschichtung, Entstaubungsöl, Antibackmittel, Bindemittel?" },
+    { nr:"2.4", text:"Werden auf denselben Anlagen auch andere Materialien verarbeitet?" },
+    { nr:"2.5", text:"Welche Körnungen sind lieferbar? Wie hoch ist der Feinstaubanteil?" },
+    { nr:"2.6", text:"Wie wird geliefert (Sack, Big Bag, lose)? Gibt es Lagerhinweise?" }
+  ]},
+  { nr:3, titel:"Regulatorik & Dokumente", fragen:[
+    { nr:"3.1", text:"Aktuelles Sicherheitsdatenblatt (SDB/MSDS) mit CLP-Einstufung und Angabe zu Quarzfeinstaub" },
+    { nr:"3.2", text:"REACH-Status: Registrierungsnummer oder Berufung auf Anhang V Nr. 7 (Mineral, nicht chemisch modifiziert), möglichst als schriftliche Bestätigung" },
+    { nr:"3.3", text:"Wurde der Quarzfeinanteil nach SWeRF schon bestimmt?" },
+    { nr:"3.4", text:"Gibt es bestehende Zulassungen oder Listungen auf die wir uns berufen können?" },
+    { nr:"3.5", text:"Wird dasselbe Material schon von anderen Kunden als CE-Düngeprodukt verkauft?" }
+  ]},
+  { nr:4, titel:"Vorhandene Analysen (vom Lieferanten, nicht von uns)", fragen:[
+    { nr:"4.1", text:"Schwermetalle: Cd, Cr gesamt, Cr(VI), Hg, Ni, Pb, As, Cu, Zn" },
+    { nr:"4.2", text:"Chemische Hauptzusammensetzung (RFA): SiO₂, Al₂O₃, K₂O, Na₂O, CaO, MgO, Fe₂O₃" },
+    { nr:"4.3", text:"KAK, Wasseraufnahme, Schüttdichte, Korngrößenverteilung, Feuchte, pH, Radioaktivität" },
+    { nr:"4.4", text:"Wie viele Chargen wurden geprüft, und wie stark schwanken die Werte?" },
+    { nr:"4.5", text:"Gibt es eine Produktspezifikation mit garantierten Werten und Toleranzen?" }
+  ]},
+  { nr:5, titel:"Qualitätssicherung", fragen:[
+    { nr:"5.1", text:"Wie sind Chargen gekennzeichnet und rückverfolgbar? Werden Rückstellmuster aufbewahrt?" },
+    { nr:"5.2", text:"Was prüft der Lieferant selbst je Charge, und wie oft?" },
+    { nr:"5.3", text:"Haben wir Proben aus 3 verschiedenen Chargen?" },
+    { nr:"5.4", text:"Informiert er uns, wenn sich Abbaustelle oder Prozess ändern?" },
+    { nr:"5.5", text:"Gibt es Studien oder Versuche zur Wasserspeicherung von Lieferantenseite?" }
+  ]}
+];
+const ceDoc = id => byId(S.ce,id) || {};
+const ceAnswered = c => { const a=c&&c.antworten; return !!(a && Object.keys(a).some(k=>String(a[k]||"").trim())); };
+function ceCurrentLoc(p){
+  const sent=(p.auftraege||[]).filter(a=>a.status==="versandt");
+  if(sent.length){ const l=lab(sent[0].labor); return "beim Labor "+(l?l.name:"(offen)"); }
+  return p.lagerort || "Lager";
+}
+function timelineHtml(p){
+  const s = setOf(proj(p.projektId), p.setId);
+  const auf = (p.auftraege||[]).slice().sort((a,b)=>String(a.versand||"zzzz").localeCompare(String(b.versand||"zzzz")));
+  const resultCodes = new Set((p.ergebnisse||[]).map(e=>e.code));
+  let planned = (s&&s.analysen&&s.analysen.length)? s.analysen.slice() : [];
+  if(!planned.length){ const set=new Set(); auf.forEach(a=>(a.analysen||[]).forEach(c=>set.add(c))); (p.ergebnisse||[]).forEach(e=>set.add(e.code)); planned=[...set]; }
+  let h = '<div class="tl-meta" style="margin:2px 0 4px"><span>Lieferant <b>'+esc(liefName(p)||"–")+'</b></span><span>Material <b>'+esc(p.material||"–")+'</b></span><span>Aktueller Ort <b>'+esc(ceCurrentLoc(p))+'</b></span></div>';
+  if(planned.length) h += '<div class="tl-prog">'+planned.map(c=>'<span class="chipres '+(resultCodes.has(c)?'has':'')+'">'+esc(c)+(resultCodes.has(c)?' ✓':'')+'</span>').join('')+'</div>';
+  if(!auf.length){ h += '<div class="sub">Noch keine Laboraufträge. Sobald Aufträge mit Menge und Versanddatum eingetragen sind, erscheint hier der Weg der Probe.</div>'; return h; }
+  h += '<div class="tl">';
+  auf.forEach(a=>{
+    const l=lab(a.labor); const codes=(a.analysen||[]); const got=codes.filter(c=>resultCodes.has(c));
+    const cls = a.status==="Ergebnis da"?"done": a.status==="versandt"?"sent":"plan";
+    h += '<div class="tl-node"><span class="tl-dot '+cls+'"></span><div class="tl-card">'
+      + '<div class="tl-h"><b>'+esc(l?l.name:"Labor offen")+'</b>'+pill(a.status,AUF_STATUS)+'</div>'
+      + (codes.length?'<div style="margin-top:4px">'+codes.map(c=>'<span class="chip" data-ana="'+esc(c)+'" tabindex="0">'+esc(c)+'</span>').join(' ')+'</div>':'')
+      + '<div class="tl-meta">'
+        + '<span>Menge <b>'+(a.gramm?esc(a.gramm)+' g':'–')+'</b></span>'
+        + '<span>Versandt <b>'+fmtD(a.versand)+'</b></span>'
+        + '<span>Ergebnis erwartet <b>'+fmtD(a.erwartet)+'</b></span>'
+        + '<span>Ergebnisse da <b>'+got.length+' / '+codes.length+'</b></span>'
+      + '</div></div></div>';
+  });
+  return h + '</div>';
+}
+function vCe(){
+  let h='<div class="head"><div><h2>CE-Kennzeichnung</h2><div class="lede">Probe auswählen, den Prüf-Fragebogen beantworten und Analysen sowie Dokumente hinterlegen. Grundlage für die CE-Kennzeichnung der Produkte nach der EU-Düngeprodukteverordnung 2019/1009.</div></div></div>';
+  if(!S.proben.length) return h+'<div class="panel empty"><b>Noch keine Proben</b>'+(S.loaded.proben?'Sobald im System Proben erfasst sind, lassen sie sich hier CE-kennzeichnen.':'Daten werden geladen …')+'</div>';
+  const list=S.proben.slice().sort((a,b)=>(a.nr||"").localeCompare(b.nr||""));
+  h+='<div class="toolbar"><select id="ceSel" aria-label="Probe wählen"><option value="">— Probe wählen —</option>'+list.map(p=>{ const done=ceAnswered(ceDoc(p.id)); return '<option value="'+esc(p.id)+'" '+(S.ceSel===p.id?"selected":"")+'>'+esc(p.nr+" · "+p.bezeichnung+(p.variante?" · "+p.variante:""))+(done?"  ●":"")+'</option>'; }).join("")+'</select></div>';
+  const p = S.ceSel && byId(S.proben,S.ceSel);
+  if(!p) return h+'<div class="panel empty"><b>Probe wählen</b>Oben eine Probe auswählen. Dann erscheinen Probenübersicht, der Weg der Probe und der CE-Fragebogen.</div>';
+  h += ceSamplePanel(p);
+  h += '<div class="panel"><div class="ce-sec" style="margin-top:0">Weg der Probe</div>'+timelineHtml(p)+'</div>';
+  h += ceFragebogen(p);
+  return h;
+}
+function ceSamplePanel(p){
+  const pj=proj(p.projektId), s=setOf(pj,p.setId); const c=ceDoc(p.id);
+  let h='<div class="panel"><div style="display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap"><div><span class="mono" style="color:var(--muted)">'+esc(p.nr)+'</span> '+pill(p.status,PROBEN_STATUS)+'<h3 style="margin:4px 0 0">'+esc(p.bezeichnung)+(p.variante?' · '+esc(p.variante):'')+'</h3></div><button class="btn ghost sm" data-probe="'+esc(p.id)+'">Volle Probenübersicht öffnen</button></div>';
+  h+='<div class="tw"><table class="t"><tbody>'
+    + row("Materialart", esc(p.material||"–"))
+    + row("Lieferant", esc(liefName(p)||"–"))
+    + row("Projekt / Set", esc((pj?pj.kurz||pj.titel:"–")+(s?" · "+s.name:"")))
+    + row("Aktueller Ort", esc(ceCurrentLoc(p)))
+    + row("CE-Status", pill((c.status||"offen"), CE_STATUS))
+    +'</tbody></table></div></div>';
+  return h;
+}
+function ceFragebogen(p){
+  const c=ceDoc(p.id); const ans=c.antworten||{}; const docs=c.dokumente||[];
+  let h='<div class="panel"><div style="display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap"><h3 style="margin:0">CE-Fragebogen</h3>'
+    + (canW()?'<label class="sub" style="display:flex;gap:6px;align-items:center">Status <select id="ceStatus" data-id="'+esc(p.id)+'" aria-label="CE-Status">'+CE_STATUS.map(x=>'<option '+((c.status||"offen")===x[0]?"selected":"")+'>'+x[0]+'</option>').join("")+'</select></label>':pill((c.status||"offen"),CE_STATUS))+'</div>';
+  h+='<p class="sub">Antworten tippen oder diktieren (🎤). Jede Antwort wird beim Verlassen des Feldes gespeichert.</p>';
+  CE_FRAGEN.forEach(sec=>{
+    h+='<div class="ce-sec">'+esc(sec.nr+". "+sec.titel)+'</div>';
+    sec.fragen.forEach(f=>{
+      const tid="ceq-"+f.nr.replace(/\./g,"-");
+      h+='<div class="ceq"><div class="q"><span class="qn">'+esc(f.nr)+'</span><span>'+esc(f.text)+'</span></div>'
+        + '<div class="qrow"><textarea id="'+tid+'" data-ceq="'+esc(f.nr)+'" data-id="'+esc(p.id)+'" placeholder="Antwort …" '+(canW()?'':'readonly')+'>'+esc(ans[f.nr]||"")+'</textarea>'
+        + (canW()?'<button type="button" class="micbtn" data-cemic="'+tid+'" title="Antwort diktieren" aria-label="Antwort diktieren">🎤</button>':'')+'</div></div>';
+    });
+  });
+  h+='<div class="ce-sec">Dokumente (Datenblätter, Nachweise, Sicherheitsdatenblätter)</div>';
+  if(docs.length) h+=docs.map((d,i)=>'<div class="cedoc"><a href="/_blob/'+esc(d.assetId)+'" target="_blank" rel="noopener" style="color:var(--accent)">'+esc(d.name)+'</a><span class="sub">'+fmtDT(d.when)+(canW()?' · <button class="btn ghost sm" data-cedeldoc="'+i+'" data-id="'+esc(p.id)+'">entfernen</button>':'')+'</span></div>').join("");
+  else h+='<div class="sub" style="margin-bottom:6px">Noch keine Dokumente.</div>';
+  if(S.assets && canW()) h+='<div class="inline auf"><div class="f"><label for="ceDocFile">PDF, Bild oder Datei</label><input id="ceDocFile" type="file"></div><button class="btn sm" data-ceupload="'+esc(p.id)+'">Hochladen</button></div>';
+  else if(canW()) h+='<div class="sub">Dokumente hochladen können Personen mit Schreibrecht.</div>';
+  return h+'</div>';
+}
+async function ceSave(id, mut, msg){ const d=clone(byId(S.ce,id)||{}); delete d.id; mut(d); d.updatedAt=new Date().toISOString(); d.updatedBy=S.meId||""; await write("ce",id,d); if(msg) toast(msg); }
+async function ceUpload(id){
+  const inp=document.getElementById("ceDocFile"); const file=inp&&inp.files&&inp.files[0]; if(!file){ toast("Bitte eine Datei wählen."); return; }
+  const btn=document.querySelector('[data-ceupload="'+id+'"]'); if(btn){ btn.disabled=true; btn.textContent="Lädt …"; }
+  try{ const r=await S.assets.upload(file); await ceSave(id,d=>{ d.dokumente=d.dokumente||[]; d.dokumente.push({assetId:r.id,name:file.name,when:new Date().toISOString(),who:S.meId||""}); },"Dokument hochgeladen"); }
+  catch(e){ const m={too_large:"Die Datei ist zu groß (max. 20 MB).",unsupported_type:"Dieser Dateityp wird nicht unterstützt.",quota_or_state:"Der Speicher ist voll.",rate_limited:"Zu viele Uploads, bitte kurz warten."}; toast(m[e&&e.code]||"Upload fehlgeschlagen."); if(btn){ btn.disabled=false; btn.textContent="Hochladen"; } }
+}
+// Sprachnotiz (Diktat) für die Fragebogen-Antworten
+let ceRec=null, ceRecBtn=null;
+function toggleDictation(tid){
+  const ta=document.getElementById(tid); if(!ta) return;
+  const btn=document.querySelector('[data-cemic="'+tid+'"]');
+  if(ceRec){ const was=ceRecBtn; try{ ceRec.stop(); }catch(e){} ceRec=null; if(was) was.classList.remove("rec"); if(was===btn) return; }
+  const SR = window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){ toast("Spracheingabe wird von diesem Browser nicht unterstützt. Bitte tippen."); return; }
+  const rec=new SR(); rec.lang="de-DE"; rec.continuous=true; rec.interimResults=true;
+  let base=ta.value; ceRec=rec; ceRecBtn=btn; if(btn) btn.classList.add("rec"); toast("Diktat läuft. Zum Beenden erneut auf 🎤 tippen.");
+  rec.onresult=e=>{ let fin="",int=""; for(let i=e.resultIndex;i<e.results.length;i++){ const t=e.results[i][0].transcript; if(e.results[i].isFinal) fin+=t; else int+=t; } if(fin) base=(base?base+" ":"")+fin.trim(); ta.value=(base+(int?" "+int:"")).trim(); };
+  rec.onerror=()=>{ if(btn) btn.classList.remove("rec"); };
+  rec.onend=()=>{ if(btn) btn.classList.remove("rec"); ceRec=null; ta.value=base.trim(); const id=ta.dataset.id,key=ta.dataset.ceq; ceSave(id,d=>{ d.antworten=d.antworten||{}; d.antworten[key]=ta.value; }); };
+  try{ rec.start(); }catch(e){ if(btn) btn.classList.remove("rec"); ceRec=null; }
+}
+document.addEventListener("click", async e=>{
+  const mic=e.target.closest&&e.target.closest("[data-cemic]"); if(mic){ toggleDictation(mic.dataset.cemic); return; }
+  const up=e.target.closest&&e.target.closest("[data-ceupload]"); if(up){ return ceUpload(up.dataset.ceupload); }
+  const dd=e.target.closest&&e.target.closest("[data-cedeldoc]"); if(dd){ await ceSave(dd.dataset.id,d=>{ (d.dokumente||[]).splice(+dd.dataset.cedeldoc,1); },"Dokument entfernt"); return; }
+});
+document.addEventListener("focusout", e=>{
+  const ta=e.target.closest&&e.target.closest("textarea[data-ceq]"); if(!ta) return;
+  const id=ta.dataset.id,key=ta.dataset.ceq; const cur=(ceDoc(id).antworten||{})[key]||"";
+  if(ta.value!==cur) ceSave(id,d=>{ d.antworten=d.antworten||{}; d.antworten[key]=ta.value; });
+});
 
 // ---------- Ansicht: Kunden ----------
 const kunde = id => byId(S.kunden,id);
@@ -1704,6 +1880,8 @@ document.addEventListener("change", e=>{
   if(id==="kiP"){ S.kiSel.projekt=e.target.value; S.kiSel.set=""; S.kiText=""; render(); }
   if(id==="kiS"){ S.kiSel.set=e.target.value; S.kiText=""; render(); }
   if(id==="pfMbox"){ PF.mailbox=e.target.value; PF.loaded=false; PF.items=[]; pfLoadInbox(); }
+  if(id==="ceSel"){ S.ceSel=e.target.value; render(); }
+  if(id==="ceStatus"){ ceSave(e.target.dataset.id, d=>{ d.status=e.target.value; }, "CE-Status gespeichert"); }
 });
 
 boot();
