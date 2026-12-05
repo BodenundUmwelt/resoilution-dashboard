@@ -2,7 +2,9 @@ worker
 wrangler.jsonc
 schema.sql
 import-stammdaten.sql
+import-stammdaten.txt
 *.sql
+*.txt
 artifact-export
 artifact-export/**
 SETUP.md
