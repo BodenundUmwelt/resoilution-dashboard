@@ -356,9 +356,11 @@ async function boot(){
 
 // ---------- Routing ----------
 const ROUTES = ["uebersicht","projekte","kunden","lieferanten","produkte","angebote","rechnungen","stunden","fdb","proben","analysen","labore","auswertung","ce","assistent","onboarding","postfach"];
-// Externe Rolle (z.B. Sven): nur Forschungsdatenbank und CE-Kennzeichnung
+// Externe Rolle (z.B. Sven): Forschungsdatenbank, CE-Kennzeichnung, Produkte und Stunden
 const isExtern = () => S.role==="extern";
-const EXTERN_OK = ["fdb","proben","analysen","labore","auswertung","ce"];
+const EXTERN_OK = ["fdb","proben","analysen","labore","auswertung","ce","produkte","stunden"];
+// Welche Menuepunkte extern sieht (fdb bzw. ce buendeln ihre Unterseiten)
+const EXTERN_NAV = ["fdb","ce","produkte","stunden"];
 const routeAllowed = r => !isExtern() || EXTERN_OK.includes(r);
 const route = () => { const h=(location.hash||"").slice(1); const r = ROUTES.includes(h)? h : (isExtern()?"ce":"uebersicht"); return routeAllowed(r)? r : (isExtern()?"ce":"uebersicht"); };
 window.addEventListener("hashchange", ()=>{ render(); window.scrollTo(0,0); });
@@ -384,7 +386,7 @@ function render(){
   const activeNav = FDB_GROUP.includes(r)? "fdb" : r;
   document.querySelectorAll("#nav a").forEach(a=>{
     a.classList.toggle("on", a.dataset.r===activeNav);
-    a.style.display = (isExtern() && a.dataset.r!=="fdb" && a.dataset.r!=="ce") ? "none" : "";
+    a.style.display = (isExtern() && !EXTERN_NAV.includes(a.dataset.r)) ? "none" : "";
   });
   const cnt = {projekte:S.projekte.length, kunden:S.kunden.length, lieferanten:S.lieferanten.length, produkte:S.produkte.length, angebote:S.angebote.length, rechnungen:S.rechnungen.length, stunden:S.stunden.length};
   for(const k in cnt){ const el=$("#c-"+k); if(el) el.textContent = cnt[k]||""; }
