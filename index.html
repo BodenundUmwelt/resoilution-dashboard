@@ -877,7 +877,7 @@ function showLieferant(id){
     proben.forEach(x=>{ const pj=proj(x.projektId); h+='<tr class="click" data-probe="'+esc(x.id)+'" tabindex="0"><td class="mono">'+esc(x.nr)+'<span class="sub" style="font-family:var(--f-body)">'+esc(x.bezeichnung)+'</span></td><td>'+esc(pj?pj.kurz||pj.titel:"–")+'</td><td>'+fmtD(x.eingang)+'</td><td>'+pill(x.status,PROBEN_STATUS)+'</td></tr>'; });
     h += '</tbody></table></div>'; }
   else h += '<div class="sub">Noch keine Proben zugeordnet.</div>';
-  h += '<div class="mf">'+(canW()?'<button class="btn ghost" data-act="newProbeFrom" data-lid="'+esc(id)+'">Probe von diesem Lieferanten erfassen</button><button class="btn ghost" data-editlief="'+esc(id)+'">Bearbeiten</button>':'')+'<button class="btn" data-close>Schließen</button></div>';
+  h += '<div class="mf">'+(canW()?'<button class="btn" data-act="newProbeFrom" data-lid="'+esc(id)+'">Proben erfassen</button><button class="btn ghost" data-editlief="'+esc(id)+'">Bearbeiten</button>':'')+'<button class="btn ghost" data-close>Schließen</button></div>';
   openModal(h, ()=>showLieferant(id));
 }
 function editLieferant(id, prefill){
@@ -1399,14 +1399,42 @@ function pfHtmlToText(html){
     .replace(/&quot;/gi, '"').replace(/&#39;/gi, "'").replace(/&apos;/gi, "'");
 }
 function parseSignatur(msg){
-  const raw = (msg.bodyType==="html") ? pfHtmlToText(msg.body) : (msg.body||"");
+  const OWN = /resoilution/i;
+  let raw = (msg.bodyType==="html") ? pfHtmlToText(msg.body) : (msg.body||"");
+  // Nur die neueste Nachricht auslesen: an der ersten Zitat-/Antwortgrenze abschneiden,
+  // damit nicht die zitierte eigene Signatur die Firma liefert.
+  const cut = raw.search(/(^|\n)\s*(>|Von:|From:|Gesendet:|Sent:|Betreff:|Subject:|-{3,}\s*(?:Urspr|Original|Weitergeleitet|Forwarded)|Am .{0,80}\bschrieb\b|On .{0,80}\bwrote\b|_{5,})/i);
+  if(cut > 60) raw = raw.slice(0, cut);
   const lines = raw.split(/\r?\n/).map(s=>s.replace(/\s+/g," ").trim()).filter(Boolean);
   const out = {};
-  if(msg.von && !/@/.test(msg.von) && /[a-zäöü]/i.test(msg.von)) out.ansprechpartner = msg.von.trim();
-  if(msg.vonAdresse) out.email = msg.vonAdresse.trim();
-  const firmaRe = /(.*\b(?:gGmbH|GmbH(?:\s*&\s*Co\.?\s*KG)?|AG|KG|OHG|UG(?:\s*\(haftungsbeschränkt\))?|GbR|e\.?\s?K\.?|e\.?\s?V\.?|mbH|Ltd\.?|Inc\.?|AöR)\b.*)/;
-  for(const l of lines){ const m=l.match(firmaRe); if(m){ out.name = m[1].trim().replace(/^[^A-Za-zÄÖÜ0-9]+/,""); break; } }
-  if(!out.name && out.ansprechpartner) out.name = out.ansprechpartner;
+  // Firmenname eng gefasst (beginnt am Firmennamen, endet an der Rechtsform)
+  const firmaRe = /([A-ZÄÖÜ][A-Za-z0-9ÄÖÜäöüß&.\-]*(?:\s[A-Z0-9ÄÖÜ][A-Za-z0-9ÄÖÜäöüß&.\-]*){0,5}\s(?:gGmbH|GmbH(?:\s*&\s*Co\.?\s*KG)?|AG|KG|OHG|UG(?:\s*\(haftungsbeschränkt\))?|GbR|e\.?\s?K\.?|e\.?\s?V\.?|mbH|Ltd\.?|Inc\.?|AöR))\b/;
+  const vonName = (msg.von||"").trim();
+  // 1) Firma aus dem Absendernamen (z.B. „Okan Yilmaz | Diatomit GmbH" oder „Diatomit GmbH")
+  if(vonName && !OWN.test(vonName)){ const fm=vonName.match(firmaRe); if(fm) out.name = fm[1].trim(); }
+  // 2) Firma aus der Signatur, eigene Firma ausgeschlossen
+  if(!out.name){ for(const l of lines){ if(OWN.test(l)) continue; const m=l.match(firmaRe); if(m){ out.name = m[1].trim(); break; } } }
+  // Absender-E-Mail (nicht die eigene)
+  if(msg.vonAdresse && !OWN.test(msg.vonAdresse)) out.email = msg.vonAdresse.trim();
+  // Ansprechpartner aus dem Absendernamen (nur Personenname, Firmenzusatz abgetrennt)
+  if(vonName && !/@/.test(vonName) && /[a-zäöü]/i.test(vonName)){
+    let person = vonName;
+    const parts = person.split(/\s*[|•·/]\s*|\s+[–—\-]\s+/);
+    if(parts.length>1){ const pp = parts.find(x=>x && !firmaRe.test(x) && !OWN.test(x)); if(pp) person = pp; }
+    person = person.replace(/\(.*?\)/g,"").trim();
+    if(person && !firmaRe.test(person)) out.ansprechpartner = person;
+  }
+  // 3) Rückfall: Firma aus der Absender-Domain (keine Freemail-Domains), niemals die eigene Firma
+  if(!out.name && out.email){
+    const dom = (out.email.split("@")[1]||"").toLowerCase();
+    const FREE = /^(gmail|googlemail|gmx|web|t-online|freenet|yahoo|ymail|hotmail|outlook|live|msn|icloud|me|aol|mail|posteo|protonmail)\./;
+    if(dom && !FREE.test(dom) && !OWN.test(dom)){
+      let core = dom.replace(/\.(de|com|at|ch|eu|org|net|info|biz|io|co\.uk)$/,"").split(".").pop();
+      const RF = {gmbh:"GmbH",ggmbh:"gGmbH",ag:"AG",ug:"UG",kg:"KG",ohg:"OHG",gbr:"GbR",ev:"e.V.",ek:"e.K.",mbh:"mbH"};
+      const words = core.split(/[-_]/).filter(Boolean).map(w=> RF[w] || (w.charAt(0).toUpperCase()+w.slice(1)));
+      if(words.length) out.name = words.join(" ");
+    }
+  }
   let tel = "";
   for(const l of lines){ if(/(tel|telefon|phone|fon|mobil|mobile|durchwahl|\bt:)/i.test(l)){ const m=l.match(/(\+?\(?\d[\d\s().\/\-]{6,}\d)/); if(m){ tel=m[1].trim(); break; } } }
   if(!tel){ for(const l of lines){ const m=l.match(/(\+49[\d\s().\/\-]{5,}\d)/); if(m){ tel=m[1].trim(); break; } } }
