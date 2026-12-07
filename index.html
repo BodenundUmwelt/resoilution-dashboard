@@ -230,7 +230,11 @@
       <span id="who"></span>
     </div>
   </aside>
-  <main><div class="inner" id="view"></div></main>
+  <main><div class="inner" id="view"></div><div class="inner" id="upWrap" hidden>
+    <style>#upWrap{margin-top:18px}#upWrap .upPanel{padding:0;overflow:hidden}#upFrame{width:100%;border:0;display:block;min-height:640px;background:#131814}</style>
+    <div class="head"><div><h2>Untersuchungsprogramm</h2><div class="lede">Das gesamte Untersuchungsprogramm der ReSoilution – vier Matrizen mit live rechnender Kalkulation.</div></div></div>
+    <div class="panel upPanel"><iframe id="upFrame" src="/untersuchungsprogramm.html" title="Untersuchungsprogramm ReSoilution"></iframe></div>
+  </div></main>
 </div>
 <div id="modalRoot"></div>
 
@@ -394,8 +398,18 @@ function render(){
   const ae=document.activeElement; const keep = ae && ae.id && v.contains(ae) ? {id:ae.id, pos: (()=>{try{return ae.selectionStart}catch(e){return null}})()} : null;
   const view = ({uebersicht:vUebersicht, projekte:vProjekte, proben:vProben, lieferanten:vLieferanten, analysen:vAnalysen, labore:vLabore, auswertung:vAuswertung, ce:vCe, assistent:vAssistent, kunden:vKunden, produkte:vProdukte, angebote:vAngebote, rechnungen:vRechnungen, stunden:vStunden, fdb:vFdb, onboarding:vOnboarding, postfach:vPostfach}[r])();
   v.innerHTML = banner() + (FDB_GROUP.includes(r)? fdbSubnav(r) : "") + view;
+  const up=document.getElementById("upWrap"); if(up) up.hidden = (r!=="uebersicht");
   if(keep){ const el=document.getElementById(keep.id); if(el){ el.focus(); if(keep.pos!=null) try{el.setSelectionRange(keep.pos,keep.pos)}catch(e){} } }
 }
+// Untersuchungsprogramm-iframe (persistent, laedt einmal) an seine Inhaltshoehe anpassen
+(function(){
+  const f=document.getElementById("upFrame"); if(!f) return;
+  const fit=()=>{ try{ const d=f.contentDocument; if(d&&d.body){ const h=Math.max(d.body.scrollHeight, d.documentElement.scrollHeight); if(h>120) f.style.height=h+"px"; } }catch(e){} };
+  f.addEventListener("load", ()=>{
+    fit(); setTimeout(fit,400); setTimeout(fit,1200);
+    try{ const d=f.contentDocument; if(d&&window.ResizeObserver){ new ResizeObserver(fit).observe(d.body); } }catch(e){}
+  });
+})();
 function banner(){
   if(S.dbTried && !S.db) return '<div class="warnbox">Die gemeinsame Datenbank ist in dieser Ansicht nicht verfügbar. Bitte im Claude-Viewer angemeldet öffnen. Ohne Datenbank lassen sich keine Proben erfassen.</div>';
   if(S.slow && !S.loaded.proben) return '<div class="warnbox">Die Datenbank antwortet noch nicht. Die Anzeige aktualisiert sich, sobald die Daten da sind.</div>';

@@ -1,0 +1,630 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Untersuchungsprogramm ReSoilution GmbH</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600&family=Source+Sans+3:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap">
+<style>
+  /* Layout: stufenweises Laborprogramm, je Matrix Sequenzband, Matrix (Zeilen = Proben, Spalten = Untersuchungen), Hinweise und eine rechnende Kalkulation */
+  /* bewusst durchgehend dunkel, unabhängig vom Theme des Betrachters */
+  :root{
+    --bg:#131814; --surface:#1b221d; --surface-2:#232c26;
+    --fg:#e7ede8; --muted:#9fada3; --line:#2e3a31; --line-strong:#3c4a40;
+    --accent:#6fc79c; --warn:#e0b25e; --warn-soft:#33291a; --new:#9fd3ef;
+    --s1:#6fc79c; --s1-soft:#1e3028;
+    --s2:#d6a46a; --s2-soft:#322618;
+    --s3:#78b9cf; --s3-soft:#152a31;
+    --s4:#bda0c7; --s4-soft:#271c2c;
+    --dot:#6fc79c;
+    --f-display:"Spectral",Georgia,serif;
+    --f-body:"Source Sans 3",system-ui,sans-serif;
+    --f-mono:"IBM Plex Mono",ui-monospace,monospace;
+    color-scheme:dark;
+  }
+  *{box-sizing:border-box}
+  body{background:var(--bg);color:var(--fg);font-family:var(--f-body);line-height:1.5;font-size:15px;margin:0}
+  .wrap{max-width:1040px;margin:0 auto;padding-block:32px 56px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+  h1,h2,h3{font-family:var(--f-display);font-weight:600;text-wrap:balance;margin:0}
+  h1{font-size:1.9rem;letter-spacing:-.01em}
+  .eyebrow{font-family:var(--f-mono);font-size:.72rem;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin-bottom:.4rem}
+  .lede{color:var(--muted);max-width:66ch;margin-top:.5rem}
+  header{border-bottom:1px solid var(--line);padding-bottom:22px;margin-bottom:28px}
+
+  .flow{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:22px 0 28px}
+  .step{background:var(--surface);border:1px solid var(--line);border-top:3px solid var(--sc);border-radius:10px;padding:13px 14px;min-width:0}
+  .step .no{font-family:var(--f-mono);font-size:.72rem;letter-spacing:.1em;color:var(--sc);font-weight:600}
+  .step h3{font-size:1rem;margin:.2rem 0 .3rem}
+  .step p{margin:0;font-size:.82rem;color:var(--muted)}
+  .s1{--sc:var(--s1)} .s2{--sc:var(--s2)} .s3{--sc:var(--s3)} .s4{--sc:var(--s4)}
+
+  section{margin-bottom:44px}
+  .sec-head{display:flex;align-items:baseline;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+  h2{font-size:1.45rem}
+  .sub-h{font-size:1.08rem;margin:26px 0 10px}
+
+  .tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+  table.mx{border-collapse:collapse;width:100%;min-width:860px;font-variant-numeric:tabular-nums}
+  .mx thead th{background:var(--surface-2);font-family:var(--f-mono);font-weight:600;font-size:.72rem;letter-spacing:.04em;color:var(--muted);padding:10px 6px;text-align:center;border-bottom:1px solid var(--line-strong);white-space:nowrap}
+  .mx thead th.lead{text-align:left;min-width:210px;padding-left:16px}
+  .mx tbody td{padding:10px 6px;text-align:center;border-bottom:1px solid var(--line);font-size:.9rem}
+  .mx tbody td.lead{text-align:left;padding-left:16px;min-width:210px}
+  .mx tbody tr:last-child td{border-bottom:none}
+  .probe{font-weight:600}
+  .meta{display:block;font-size:.76rem;color:var(--muted);font-weight:400;margin-top:1px}
+  .tag-new{display:inline-block;margin-left:6px;font-family:var(--f-mono);font-size:.62rem;letter-spacing:.08em;text-transform:uppercase;color:var(--new);border:1px solid var(--new);border-radius:4px;padding:0 4px;vertical-align:2px}
+  .band td{background:var(--sc-soft);color:var(--sc);font-family:var(--f-mono);font-size:.72rem;letter-spacing:.1em;text-transform:uppercase;font-weight:600;padding:10px 16px;text-align:left}
+  .band td .bd{display:block;margin-top:4px;font-family:var(--f-body);font-weight:400;font-size:.8rem;letter-spacing:0;text-transform:none;opacity:.92}
+  .b1{--sc:var(--s1);--sc-soft:var(--s1-soft)} .b2{--sc:var(--s2);--sc-soft:var(--s2-soft)} .b3{--sc:var(--s3);--sc-soft:var(--s3-soft)} .b4{--sc:var(--s4);--sc-soft:var(--s4-soft)}
+  .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--dot)}
+  .cell-off{color:var(--line-strong)}
+
+  .legend{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:4px 20px;margin-top:14px;font-size:.84rem}
+  .legend div{display:flex;gap:8px;padding:3px 0}
+  .legend code{font-family:var(--f-mono);font-weight:600;color:var(--accent);min-width:46px}
+  .legend span{color:var(--muted)}
+
+  .note{background:var(--surface);border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:10px;padding:16px 18px;margin-top:16px}
+  .note.warn{border-left-color:var(--warn)}
+  .note h3{font-size:1.02rem;margin-bottom:8px}
+  .note h3:not(:first-child){margin-top:14px}
+  .note ul{margin:0;padding-left:18px}
+  .note li{margin-bottom:6px;color:var(--muted)}
+  .note li b{color:var(--fg);font-weight:600}
+  .vs{font-family:var(--f-mono);font-size:.66rem;letter-spacing:.08em;text-transform:uppercase;color:var(--new);margin-right:4px}
+
+  /* Kalkulation */
+  .calc-box{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-top:16px}
+  .inputs{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px 16px;margin-bottom:16px}
+  .inp{display:flex;flex-direction:column;gap:4px;min-width:0}
+  .inp label{font-family:var(--f-mono);font-size:.68rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+  .inp input{background:var(--surface-2);border:1px solid var(--line-strong);border-radius:8px;color:var(--fg);font:inherit;font-variant-numeric:tabular-nums;padding:7px 10px;width:100%}
+  .inp input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+  .inp input::placeholder{color:var(--warn);opacity:.8}
+  .inp small{font-size:.74rem;color:var(--muted)}
+  .ctable{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;min-width:560px}
+  .ctable th,.ctable td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;font-size:.88rem;vertical-align:top}
+  .ctable th{background:var(--surface-2);font-family:var(--f-mono);font-size:.68rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+  .ctable td.num,.ctable th.num{text-align:right;white-space:nowrap}
+  .ctable tr.grp td{color:var(--sc);font-family:var(--f-mono);font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;background:var(--sc-soft)}
+  .ctable tr.total td{font-weight:700;background:var(--surface-2);border-bottom:none}
+  .ctable .pk{display:block;font-size:.76rem;color:var(--muted);font-weight:400}
+  .open{color:var(--warn);font-size:.78rem;font-weight:600;white-space:nowrap}
+  .calc-note{font-size:.8rem;color:var(--muted);margin:10px 0 0}
+
+  .prices{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px 18px}
+  .pr{display:grid;grid-template-columns:1fr 92px;gap:10px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line);min-width:0}
+  .pr span{font-size:.86rem}
+  .pr span code{font-family:var(--f-mono);color:var(--accent);font-size:.76rem;margin-right:6px}
+  .pr input{background:var(--surface-2);border:1px solid var(--line-strong);border-radius:6px;color:var(--fg);font:inherit;font-variant-numeric:tabular-nums;padding:4px 8px;text-align:right;width:100%}
+  .pr input::placeholder{color:var(--warn)}
+  .pr input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+  .btnrow{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;align-items:center}
+  .btn{background:var(--surface-2);border:1px solid var(--line-strong);color:var(--fg);border-radius:8px;padding:7px 12px;font:inherit;font-size:.84rem;cursor:pointer}
+  .btn:hover{border-color:var(--accent);color:var(--accent)}
+  .btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+  .summary{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:6px}
+  .sum{background:var(--surface);border:1px solid var(--line);border-top:3px solid var(--sc);border-radius:10px;padding:12px 14px;min-width:0}
+  .sum .k{font-family:var(--f-mono);font-size:.68rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+  .sum .v{font-family:var(--f-display);font-size:1.35rem;font-weight:600;font-variant-numeric:tabular-nums;margin-top:2px}
+  .sum .x{font-size:.78rem;color:var(--muted)}
+
+  .foot{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);font-size:.8rem;color:var(--muted)}
+  @media (max-width:760px){.summary{grid-template-columns:1fr 1fr}}
+  @media (max-width:640px){.flow{grid-template-columns:1fr 1fr}h1{font-size:1.55rem}}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">ReSoilution GmbH · Produktentwicklung</div>
+    <h1>Untersuchungsprogramm ReSoilution GmbH</h1>
+    <p class="lede">Die Übersicht bündelt vier Fragestellungen der Produktentwicklung. (1) Bodenhilfsstoffe für die Wasserkapazität von Substraten, (2) Bindung von Bodenschadstoffen, (3) mehr Nährstoffe im Lebensmittel über ein aktiviertes Bodenleben und (4) Top-Mineral, aus Sand lebendigen Boden aufbauen. Jede Probe bekommt nur das Untersuchungspaket, das auf ihrer Stufe aussagekräftig ist. Die Kalkulationen rechnen live mit der Preisliste und den Eingaben je Matrix. Orange markierte Felder sind noch offen.</p>
+  </header>
+
+  <!-- ===================== Gesamtübersicht ===================== -->
+  <section>
+    <div class="sec-head"><h2>Kostenübersicht</h2></div>
+    <p class="lede" style="margin:0 0 12px">Netto, Stand der Eingaben unten. Wo Preise oder Probenzahlen fehlen, ist die Summe als unvollständig gekennzeichnet.</p>
+    <div class="summary" id="summary"></div>
+  </section>
+
+  <!-- ===================== Preisliste ===================== -->
+  <section>
+    <div class="sec-head"><h2>Preisliste je Analyse</h2></div>
+    <p class="lede" style="margin:0 0 12px">Netto je Probe. Das Paket aus pflanzenverfügbaren Nährstoffen, pH und Leitfähigkeit kostet 30 € und deckt in Matrix 2 bis 4 auch den Salzgehalt über die Leitfähigkeit ab. Die Fremdlaborpreise für Eluat-, Schadstoff- und Ernteanalytik fehlen noch. Änderungen hier wirken sofort auf alle Kalkulationen und bleiben in diesem Browser gespeichert.</p>
+    <div class="calc-box">
+      <div class="prices" id="prices"></div>
+      <div class="btnrow"><button class="btn" id="resetPrices" type="button">Preise und Eingaben auf Stand 04.11.2026 zurücksetzen</button></div>
+    </div>
+  </section>
+
+  <!-- ===================== Matrix 1 ===================== -->
+  <section>
+    <div class="sec-head"><h2>1 · Untersuchungsmatrix Bodenhilfsstoffe</h2></div>
+    <p class="lede" style="margin:0 0 4px">Gestufter Versuchsaufbau für die Rasentragschicht- und Baumsubstrate. Die Abfolge läuft von oben nach unten.</p>
+    <div class="flow">
+      <div class="step s1"><div class="no">STEP 1</div><h3>Grundsubstrate</h3><p>Volle Charakterisierung der drei Ausgangssubstrate</p></div>
+      <div class="step s2"><div class="no">STEP 2</div><h3>Zuschlagstoffe</h3><p>Diatomit und Zeolith als Reinmaterial</p></div>
+      <div class="step s3"><div class="no">STEP 3</div><h3>Behandlungsvarianten</h3><p>Einzelzusätze in Dosierungsstufen, Screening über die Wasserkapazität</p></div>
+      <div class="step s4"><div class="no">STEP 4</div><h3>Endmischungen</h3><p>Mischungen mit Bakterien, finale Bewertung</p></div>
+    </div>
+    <div class="tablewrap">
+      <table class="mx">
+        <thead>
+          <tr>
+            <th class="lead">Probe / Variante</th>
+            <th>WG</th><th>KV</th><th>OrgA</th><th>pH</th><th>Salz</th><th>NS</th><th>MO</th><th>Pro</th><th>SD</th><th>WK</th><th>kf</th><th>WA</th><th>UA</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="band b1"><td colspan="14">Step 1 — Grundsubstrate (Vollcharakterisierung, je Substrat)<span class="bd">Baseline der Standardsubstrate und zugleich deren Eignungsprüfung (DIN 18035-4 für Fußball, FLL Golfplatzbau für Golf, FLL Baumsubstrate). Zeigt, in welche Substrate wir einmischen und welche Eigenschaften sie ohne unsere Zusätze haben.</span></td></tr>
+          <tr><td class="lead"><span class="probe">RTS Golf</span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td class="cell-off">–</td><td class="cell-off">–</td></tr>
+          <tr><td class="lead"><span class="probe">RTS Fußball</span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td class="cell-off">–</td><td class="cell-off">–</td></tr>
+          <tr><td class="lead"><span class="probe">Baumsubstrat</span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td class="cell-off">–</td><td class="cell-off">–</td></tr>
+
+          <tr class="band b2"><td colspan="14">Step 2 — Zuschlagstoffe (Reinmaterial)<span class="bd">Baseline der Zuschlagstoffe für die Datenblätter: welche Zuschlagstoffe wir einsetzen und wie sie sich pur verhalten.</span></td></tr>
+          <tr><td class="lead"><span class="probe">Diatomit</span><span class="meta">Wasseraufnahme ist hier die Kerngröße</span></td><td class="cell-off">–</td><td class="cell-off">–</td><td class="cell-off">–</td><td class="cell-off">–</td><td class="cell-off">–</td><td class="cell-off">–</td><td class="cell-off">–</td><td class="cell-off">–</td><td><span class="dot"></span></td><td class="cell-off">–</td><td class="cell-off">–</td><td><span class="dot"></span></td><td><span class="dot"></span></td></tr>
+          <tr><td class="lead"><span class="probe">Zeolith</span><span class="meta">Wasseraufnahme ist hier die Kerngröße</span></td><td class="cell-off">–</td><td class="cell-off">–</td><td class="cell-off">–</td><td class="cell-off">–</td><td class="cell-off">–</td><td class="cell-off">–</td><td class="cell-off">–</td><td class="cell-off">–</td><td><span class="dot"></span></td><td class="cell-off">–</td><td class="cell-off">–</td><td><span class="dot"></span></td><td><span class="dot"></span></td></tr>
+
+          <tr class="band b3"><td colspan="14">Step 3 — Behandlungsvarianten · Screening (jeweils je Grundsubstrat: Golf / Fußball / Baum) · plain = Grundsubstrat aus Step 1, WK liegt dort schon vor<span class="bd">Screening der Behandlungsvarianten über die Wasserkapazität, bei den Bakterien zusätzlich über die Mikroorganismen. Hier zeigt sich, welche Dosierung die Wasserkapazität der Standardsubstrate am stärksten verbessert.</span></td></tr>
+          <tr><td class="lead"><span class="probe">+ Diatomit</span><span class="meta">5 / 10 / 15 %</span></td><td class="cell-off">–</td><td class="cell-off">–</td><td class="cell-off">–</td><td class="cell-off">–</td><td class="cell-off">–</td><td class="cell-off">–</td><td class="cell-off">–</td><td class="cell-off">–</td><td class="cell-off">–</td><td><span class="dot"></span></td><td class="cell-off">–</td><td class="cell-off">–</td><td class="cell-off">–</td></tr>
+          <tr><td class="lead"><span class="probe">+ Zeolith</span><span class="meta">5 / 10 / 15 %</span></td><td class="cell-off">–</td><td class="cell-off">–</td><td class="cell-off">–</td><td class="cell-off">–</td><td class="cell-off">–</td><td class="cell-off">–</td><td class="cell-off">–</td><td class="cell-off">–</td><td class="cell-off">–</td><td><span class="dot"></span></td><td class="cell-off">–</td><td class="cell-off">–</td><td class="cell-off">–</td></tr>
+          <tr><td class="lead"><span class="probe">+ Bakterien</span><span class="meta">1 / 5 / 10 g/kg Rasentragschicht</span></td><td class="cell-off">–</td><td class="cell-off">–</td><td class="cell-off">–</td><td class="cell-off">–</td><td class="cell-off">–</td><td class="cell-off">–</td><td><span class="dot"></span></td><td class="cell-off">–</td><td class="cell-off">–</td><td><span class="dot"></span></td><td class="cell-off">–</td><td class="cell-off">–</td><td class="cell-off">–</td></tr>
+
+          <tr class="band b4"><td colspan="14">Step 4 — Endmischungen mit Bakterien (jeweils je Grundsubstrat: Golf / Fußball / Baum) · je eine feste Testmischung<span class="bd">Nachweis für unsere Kunden über die Eigenschaften der fertigen Spezialmischungen.</span></td></tr>
+          <tr><td class="lead"><span class="probe">Bakterien + Diatomit</span></td><td><span class="dot"></span></td><td class="cell-off">–</td><td class="cell-off">–</td><td class="cell-off">–</td><td class="cell-off">–</td><td><span class="dot"></span></td><td><span class="dot"></span></td><td class="cell-off">–</td><td class="cell-off">–</td><td><span class="dot"></span></td><td class="cell-off">–</td><td><span class="dot"></span></td><td class="cell-off">–</td></tr>
+          <tr><td class="lead"><span class="probe">Bakterien + Zeolith + Diatomit</span></td><td><span class="dot"></span></td><td class="cell-off">–</td><td class="cell-off">–</td><td class="cell-off">–</td><td class="cell-off">–</td><td><span class="dot"></span></td><td><span class="dot"></span></td><td class="cell-off">–</td><td class="cell-off">–</td><td><span class="dot"></span></td><td class="cell-off">–</td><td><span class="dot"></span></td><td class="cell-off">–</td></tr>
+          <tr><td class="lead"><span class="probe">Bakterien + Zeolith</span></td><td><span class="dot"></span></td><td class="cell-off">–</td><td class="cell-off">–</td><td class="cell-off">–</td><td class="cell-off">–</td><td><span class="dot"></span></td><td><span class="dot"></span></td><td class="cell-off">–</td><td class="cell-off">–</td><td><span class="dot"></span></td><td class="cell-off">–</td><td><span class="dot"></span></td><td class="cell-off">–</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="legend">
+      <div><code>WG</code><span>Wassergehalt</span></div>
+      <div><code>KV</code><span>Korngrößenverteilung (Sieblinie)</span></div>
+      <div><code>OrgA</code><span>Organischer Anteil (Glühverlust)</span></div>
+      <div><code>pH</code><span>pH-Wert</span></div>
+      <div><code>Salz</code><span>Salzgehalt</span></div>
+      <div><code>NS</code><span>Nährstoffsituation</span></div>
+      <div><code>MO</code><span>Mikroorganismen</span></div>
+      <div><code>Pro</code><span>Proctor</span></div>
+      <div><code>SD</code><span>Schüttdichte</span></div>
+      <div><code>WK</code><span>Wasserkapazität</span></div>
+      <div><code>kf</code><span>Wasserdurchlässigkeit</span></div>
+      <div><code>WA</code><span>Wasseraufnahme</span></div>
+      <div><code>UA</code><span>Umweltanalytik</span></div>
+    </div>
+
+    <div class="note warn">
+      <h3>Fachlicher Hinweis zur Wasserdurchlässigkeit</h3>
+      <ul>
+        <li><b>kf wird nach dem Einmischen nirgends mehr bestimmt.</b> Step 3 prüft nur die Wasserkapazität und Step 4 enthält ebenfalls keinen kf-Wert. Diatomit und Zeolith bringen Feinanteile ein, die die Wasserdurchlässigkeit der Rasentragschicht senken können. Für den Kundennachweis nach DIN 18035-4 beziehungsweise FLL ist die Wasserdurchlässigkeit eine Kernanforderung.</li>
+        <li><span class="vs">Vorschlag</span>kf an den neun Endmischungen in Step 4 ergänzen. Das kostet 9 × 165 € = 1.485 € zusätzlich (bei n = 1). In der Kalkulation unten lässt sich das über das Feld „kf in Step 4“ zuschalten.</li>
+      </ul>
+      <h3>Noch offen (bestimmt den Probenumfang)</h3>
+      <ul>
+        <li><b>Dosierungsbasis</b> — Prozentangaben als Masse- oder Volumenanteil, und die Bakterien-Dosis bezogen auf 1 kg Rasentragschicht?</li>
+        <li><b>Wiederholungen</b> — wie viele Parallelproben je Variante?</li>
+        <li><b>Paketpreis auch in Matrix 1?</b> — pH (35 €), Salz (25 €) und Nährstoffsituation (25 €) kosten in Matrix 1 zusammen 85 €. Falls das 30-€-Paket aus pflanzenverfügbaren Nährstoffen, pH und Leitfähigkeit hier fachlich gleichwertig ist, sinkt Step 1 um 3 × 55 € = 165 €. Bitte bestätigen, bevor die Preise umgestellt werden.</li>
+      </ul>
+    </div>
+
+    <h3 class="sub-h">Kalkulation Matrix 1</h3>
+    <div class="calc-box" id="calc-m1"></div>
+  </section>
+
+  <!-- ===================== Matrix 2 ===================== -->
+  <section>
+    <div class="sec-head"><h2>2 · Untersuchungsmatrix Schadstoffe</h2></div>
+    <p class="lede" style="margin:0 0 16px">Szenario: belastetes Material (z.B. BM-F3 nach EBV) mit Nitrat-, Sulfat-, Arsen/Antimon- oder Schwermetallbelastung. Ziel ist eine langfristig stabile Immobilisierung oder Umwandlung, sodass das Material möglichst die Werte einer niedrigeren Klasse (Richtung BM-0*) einhält. Die Einhaltung der Materialwerte ersetzt keine rechtliche Umklassifizierung.</p>
+    <div class="tablewrap">
+      <table class="mx">
+        <thead>
+          <tr>
+            <th class="lead">Behandlung / Variante</th>
+            <th>WG</th><th>KV</th><th>SD</th><th>pH</th><th>LF</th><th>EM</th><th>EAs</th><th>ENO₃</th><th>ESO₄</th><th>GG</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="band b1"><td colspan="11">Phase 1 — Ausgangsmaterial &amp; Eingangsbewertung<span class="bd">Vorliegende EBV-Analytik sichten, relevante Schadstoffe festlegen, Vergleichsbasis schaffen.</span></td></tr>
+          <tr><td class="lead"><span class="probe">Kontrolle BM-F3 (unbehandelt)</span><span class="meta">homogenisierte Charge · n Wiederholungen</span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td></tr>
+
+          <tr class="band b2"><td colspan="11">Phase 2–3 — Mineralische Behandlung · Screening<span class="bd">Mischung im Eigenlabor, Eluat- und Schadstoffanalytik im Fremdlabor. Vergleich gegen die Kontrolle.</span></td></tr>
+          <tr><td class="lead"><span class="probe">Zeolith</span><span class="meta">Ziel Pb Cd Zn Ni · Kationenaustausch · 5/10/15 %</span></td><td><span class="dot"></span></td><td class="cell-off">–</td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td class="cell-off">–</td></tr>
+          <tr><td class="lead"><span class="probe">Eisenoxid / Ferrihydrit</span><span class="meta">Ziel As Sb · Oberflächenkomplexierung · ~3 % (lit.) · metastabil</span></td><td><span class="dot"></span></td><td class="cell-off">–</td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td class="cell-off">–</td></tr>
+          <tr><td class="lead"><span class="probe">LDH (Mg-Al)</span><span class="meta">Ziel Sulfat Nitrat · Anionenaustausch · Nitrat reversibel · Dosis lit. herzuleiten</span></td><td><span class="dot"></span></td><td class="cell-off">–</td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td class="cell-off">–</td></tr>
+          <tr><td class="lead"><span class="probe">Diatomit</span><span class="meta">unterstützend · Sorption / Träger</span></td><td><span class="dot"></span></td><td class="cell-off">–</td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td class="cell-off">–</td></tr>
+          <tr><td class="lead"><span class="probe">Kalk</span><span class="meta">pH-Hebel · fällt Kationen · mobilisiert As/Sb</span></td><td><span class="dot"></span></td><td class="cell-off">–</td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td class="cell-off">–</td></tr>
+          <tr><td class="lead"><span class="probe">Kombi Zeolith + Ferrihydrit</span><span class="meta">Kationen + Oxyanionen · Literaturlücke</span></td><td><span class="dot"></span></td><td class="cell-off">–</td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td class="cell-off">–</td></tr>
+          <tr><td class="lead"><span class="probe">Kombi Kalk + Ferrihydrit</span><span class="meta">pH-Fällung + As/Sb-Bindung</span></td><td><span class="dot"></span></td><td class="cell-off">–</td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td class="cell-off">–</td></tr>
+
+          <tr class="band b4"><td colspan="11">Phase 4–5 — Zeitverlauf &amp; Langzeitstabilität (beste Varianten + Kontrolle)<span class="bd">Wirksamkeit über die Zeit und Remobilisierung prüfen. Die unbehandelte Kontrolle läuft in jeder Zeitreihe mit, weil sich auch das Ausgangsmaterial verändern kann (z.B. Nitrat). Umsetzen/Belüften bringt Sauerstoff, stört anaerobe Fällung und kann Metallsulfide reoxidieren.</span></td></tr>
+          <tr><td class="lead"><span class="probe">Zeitreihe Kontaktzeit</span><span class="meta">Vorschlag 0 / 7 / 28 / 90 Tage · fachlich zu bestätigen</span></td><td class="cell-off">–</td><td class="cell-off">–</td><td class="cell-off">–</td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td></tr>
+          <tr><td class="lead"><span class="probe">Wiederholte Elution / Säule</span><span class="meta">Remobilisierung · Anzahl Zyklen offen</span></td><td class="cell-off">–</td><td class="cell-off">–</td><td class="cell-off">–</td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td></tr>
+          <tr><td class="lead"><span class="probe">pH-/Redox-Wechsel · Umsetzen</span><span class="meta">Reoxidation der Metallsulfide prüfen</span></td><td class="cell-off">–</td><td class="cell-off">–</td><td class="cell-off">–</td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td></tr>
+
+          <tr class="band b3"><td colspan="11">Phase 6 — Biologische Behandlung<span class="bd">Zuerst Svens vorhandene SolvaTerra-Produkte, die Spezialstämme separat zu beschaffen. Mikrobielle Verfahren sind zunächst eigenständig zu prüfen. Anaerobe Ansätze (Denitrifikanten, Sulfatreduzierer) brauchen eigene, verschlossene Inkubationsgefäße.</span></td></tr>
+          <tr><td class="lead"><span class="probe">Bacillus-Konsortium (Erdlinge Nährstoff+)</span><span class="meta">B. subtilis/megaterium/licheniformis/amyloliquefaciens, Paenibacillus polymyxa · Biosorption, MICP-Potenzial</span></td><td><span class="dot"></span></td><td class="cell-off">–</td><td class="cell-off">–</td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td class="cell-off">–</td></tr>
+          <tr><td class="lead"><span class="probe">Azotobacter (Erdlinge Stickstoff+)</span><span class="meta">Azotobacter chroococcum · N-Kreislauf</span></td><td><span class="dot"></span></td><td class="cell-off">–</td><td class="cell-off">–</td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td class="cell-off">–</td></tr>
+          <tr><td class="lead"><span class="probe">Denitrifikanten</span><span class="meta">z.B. Paracoccus denitrificans · Nitrat → N₂ · anaerob · N₂O überwachen · zu beschaffen</span></td><td><span class="dot"></span></td><td class="cell-off">–</td><td class="cell-off">–</td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td class="cell-off">–</td></tr>
+          <tr><td class="lead"><span class="probe">Carbonatfäller / MICP</span><span class="meta">z.B. Sporosarcina pasteurii · Pb Cd Zn · Ammonium überwachen · zu beschaffen</span></td><td><span class="dot"></span></td><td class="cell-off">–</td><td class="cell-off">–</td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td class="cell-off">–</td></tr>
+          <tr><td class="lead"><span class="probe">Sulfatreduzierer</span><span class="meta">z.B. Desulfovibrio · Sulfat + Metallsulfide · anaerob · H₂S · zu beschaffen</span></td><td><span class="dot"></span></td><td class="cell-off">–</td><td class="cell-off">–</td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td class="cell-off">–</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="legend">
+      <div><code>WG</code><span>Wassergehalt</span></div>
+      <div><code>KV</code><span>Korngrößenverteilung</span></div>
+      <div><code>SD</code><span>Schüttdichte</span></div>
+      <div><code>pH</code><span>pH-Wert (im 30-€-Paket)</span></div>
+      <div><code>LF</code><span>elektrische Leitfähigkeit (im 30-€-Paket)</span></div>
+      <div><code>EM</code><span>Eluat Schwermetalle (Pb, Cd, Zn, Ni)</span></div>
+      <div><code>EAs</code><span>Eluat Arsen / Antimon</span></div>
+      <div><code>ENO₃</code><span>Eluat Nitrat</span></div>
+      <div><code>ESO₄</code><span>Eluat Sulfat</span></div>
+      <div><code>GG</code><span>Schadstoff-Gesamtgehalt</span></div>
+    </div>
+
+    <div class="note">
+      <h3>Zielschadstoff-Zuordnung und fachliche Hinweise</h3>
+      <ul>
+        <li><b>Zeolith</b> → Pb, Cd, Zn, Ni (Kationenaustausch). Wirkung bodenabhängig, Ni schwach.</li>
+        <li><b>Ferrihydrit / Eisenoxid</b> → As, Sb (Oberflächenkomplexierung, ~3 % w/w). Metastabil, Reoxidation und Rücklösung prüfen.</li>
+        <li><b>LDH (Mg-Al)</b> → Sulfat, Nitrat (Anionenaustausch). Nitrat wird eher langsam wieder freigesetzt, also kein dauerhafter Einschluss. Sulfatbindung schwach.</li>
+        <li><b>Kalk</b> → pH-Hebel, fällt Kationen als Hydroxide/Carbonate, kann aber As/Sb mobilisieren.</li>
+        <li><b>Bakterien</b> → Denitrifikanten wandeln Nitrat zu N₂ um, Carbonatfäller und Sulfatreduzierer fällen Metalle. Denitrifikation und Sulfatreduktion brauchen anaerobe Bedingungen, daher nicht umsetzen/belüften.</li>
+      </ul>
+      <h3>Versuchsdesign</h3>
+      <ul>
+        <li><b>Elutionsverfahren</b> — alle Eluate nach demselben Verfahren herstellen, mit dem auch die EBV-Einstufung des Ausgangsmaterials erfolgt ist (Wasser-Feststoff-Verhältnis 2:1, Schüttelverfahren nach DIN 19529 oder Säulenkurzschnellverfahren nach DIN 19528). Nur dann sind die Ergebnisse mit den Materialwerten und mit der Kontrolle vergleichbar.</li>
+        <li><b>Kontrolle in jeder Phase</b> — die unbehandelte Charge wird zu jedem Zeitpunkt mit eluiert. In der Kalkulation ist sie in der Zeitreihe bereits mitgezählt.</li>
+        <li><span class="vs">Vorschlag</span><b>Dosierungsstufen</b> — drei Stufen je mineralischer Variante analog Matrix 1, solange die Dosierungen aus den Primärstudien noch nicht hergeleitet sind. Für Ferrihydrit z.B. um den Literaturwert von ~3 % herum.</li>
+        <li><span class="vs">Vorschlag</span><b>Zeitpunkte</b> — 0, 7, 28 und 90 Tage nach dem Mischen. Damit sind Sofortwirkung, Einstellung des Gleichgewichts und eine erste Langzeittendenz abgedeckt. Fachlich zu bestätigen.</li>
+      </ul>
+      <h3>Noch offen</h3>
+      <ul>
+        <li><b>Konkrete EBV-Werte</b> je Eingangsmaterial (Philipps Prüfbericht) für die materialspezifische Auswahl.</li>
+        <li><b>Dosierungen</b> aus den Volltexten der Primärstudien herzuleiten, keine pauschalen Standardwerte. Für die Bakterien fehlen die Dosierungsstufen noch ganz.</li>
+        <li><b>Fremdlaborpreise</b> für EM, EAs, ENO₃, ESO₄ und GG. Ohne sie zeigt die Kalkulation nur den Eigenlaboranteil.</li>
+        <li><b>Wiederholungen</b> je Variante, Anzahl der besten Varianten für Phase 4–5 und Zahl der Elutionszyklen.</li>
+        <li><b>Eigenlabor</b> macht Mischung, WG, pH, LF, Korngröße, Schüttdichte, Inkubation. <b>Fremdlabor</b> macht Eluat- und Schadstoffanalytik.</li>
+      </ul>
+    </div>
+
+    <h3 class="sub-h">Kalkulation Matrix 2</h3>
+    <div class="calc-box" id="calc-m2"></div>
+  </section>
+
+  <!-- ===================== Matrix 3 ===================== -->
+  <section>
+    <div class="sec-head"><h2>3 · Untersuchungsmatrix Nährstoffe im Lebensmittel</h2></div>
+    <p class="lede" style="margin:0 0 16px">Fragestellung: Wie kommen wieder mehr Nährstoffe in Gemüse, Obst und Getreide? Annahme ist, dass ein aktiviertes Bodenleben die Nährstoffverfügbarkeit und die Gehalte in der Ernte hebt. Je Acker gibt es eine Teilfläche mit Bakterien und eine Kontrolle ohne. Verglichen werden dieselben Flächen über die Vegetationsperiode, an zwei Bodenarten und mehreren Standorten.</p>
+    <div class="tablewrap">
+      <table class="mx">
+        <thead>
+          <tr>
+            <th class="lead">Fläche / Zeitpunkt</th>
+            <th>KV</th><th>OrgA</th><th>pH</th><th>Salz</th><th>Nges</th><th>Npfl</th><th>KAK</th><th>C/N</th><th>MO</th><th>PN</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="band b1"><td colspan="11">Phase 1 — Baseline vor der Vegetationsperiode<span class="bd">Ausgangszustand beider Teilflächen je Bodenart, bevor die Bakterien ausgebracht werden. Je Standort mehrere Einzelproben.</span></td></tr>
+          <tr><td class="lead"><span class="probe">Lehmiger Acker · mit Bakterien</span><span class="meta">mehrere Standorte · Einzelproben</span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td class="cell-off">–</td></tr>
+          <tr><td class="lead"><span class="probe">Lehmiger Acker · Kontrolle ohne</span><span class="meta">mehrere Standorte · Einzelproben</span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td class="cell-off">–</td></tr>
+          <tr><td class="lead"><span class="probe">Sandiger Acker · mit Bakterien</span><span class="meta">mehrere Standorte · Einzelproben</span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td class="cell-off">–</td></tr>
+          <tr><td class="lead"><span class="probe">Sandiger Acker · Kontrolle ohne</span><span class="meta">mehrere Standorte · Einzelproben</span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td class="cell-off">–</td></tr>
+
+          <tr class="band b2"><td colspan="11">Phase 2 — Abschluss nach der Vegetationsperiode (Ende des Jahres)<span class="bd">Gleiche Bodenanalytik auf beiden Teilflächen für den direkten Vergleich mit/ohne, dazu die Nährstoffe in der Ernte.</span></td></tr>
+          <tr><td class="lead"><span class="probe">Lehmiger Acker · mit Bakterien</span><span class="meta">Boden + Ernte</span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td></tr>
+          <tr><td class="lead"><span class="probe">Lehmiger Acker · Kontrolle ohne</span><span class="meta">Boden + Ernte</span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td></tr>
+          <tr><td class="lead"><span class="probe">Sandiger Acker · mit Bakterien</span><span class="meta">Boden + Ernte</span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td></tr>
+          <tr><td class="lead"><span class="probe">Sandiger Acker · Kontrolle ohne</span><span class="meta">Boden + Ernte</span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td></tr>
+
+          <tr class="band b3"><td colspan="11">Phase 3 — Mehrjährige Fortführung (Jahr 2–3)<span class="bd">Boden- und Ernteanalytik wie oben wiederholen, um den Trend abzusichern. Die Ernteanalytik braucht eine Referenz, daher Vorjahresprobe oder Laufzeit über mehrere Jahre.</span></td></tr>
+          <tr><td class="lead"><span class="probe">Wiederholung Boden + Ernte</span><span class="meta">je Teilfläche und Bodenart</span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="legend">
+      <div><code>KV</code><span>Korngrößenverteilung</span></div>
+      <div><code>OrgA</code><span>Organischer Anteil (Glühverlust)</span></div>
+      <div><code>pH</code><span>pH-Wert (im 30-€-Paket)</span></div>
+      <div><code>Salz</code><span>Salzgehalt über Leitfähigkeit (im 30-€-Paket)</span></div>
+      <div><code>Nges</code><span>Gesamtnährstoffe</span></div>
+      <div><code>Npfl</code><span>pflanzenverfügbare Nährstoffe (im 30-€-Paket)</span></div>
+      <div><code>KAK</code><span>Kationenaustauschkapazität</span></div>
+      <div><code>C/N</code><span>C/N-Verhältnis</span></div>
+      <div><code>MO</code><span>Mikroorganismen (Bodenleben)</span></div>
+      <div><code>PN</code><span>Pflanzennährstoffe (Ernte: Obst, Gemüse, Getreide)</span></div>
+    </div>
+
+    <div class="note">
+      <h3>Aufbau</h3>
+      <ul>
+        <li><b>Prinzip</b> — gleiche Fläche, eine Teilfläche mit Bakterien, eine als Kontrolle. So vergleicht man gleiche Ausgangsbedingungen.</li>
+        <li><span class="vs">Vorschlag</span><b>Streifen statt Hälften</b> — wird ein Acker nur einmal halbiert, lässt sich ein natürliches Gefälle über die Fläche (Bodenart, Feuchte, Vorbewirtschaftung) nicht vom Bakterieneffekt trennen. Besser sind mehrere abwechselnde Streifen mit und ohne Bakterien je Acker, mit einem unbeprobten Trennstreifen dazwischen, damit nichts verschleppt wird.</li>
+        <li><span class="vs">Vorschlag</span><b>Probenahme</b> — Mischproben aus der Ackerkrume (0–30 cm), auf beiden Teilflächen am selben Tag, bei gleicher Kultur und gleicher Bewirtschaftung. Die Analysenmethoden (insbesondere für die pflanzenverfügbaren Nährstoffe) einheitlich nach VDLUFA-Methodenbuch festlegen und über alle Jahre beibehalten.</li>
+        <li><span class="vs">Vorschlag</span><b>Korngröße nur in Phase 1</b> — die Korngrößenverteilung ändert sich durch die Bakterien innerhalb weniger Jahre nicht. Sie reicht zur Einordnung der Bodenart in der Baseline. Das spart 125 € je Bodenprobe in Phase 2 und 3 und lässt sich in der Kalkulation zuschalten.</li>
+        <li><b>Ernteanalytik</b> — braucht eine Referenz. Entweder eine Ernteprobe aus dem Vorjahr oder den Versuch über 2 bis 3 Jahre ziehen.</li>
+        <li><b>Mikroorganismen</b> — in jeder Phase mitbestimmen, da die Aktivierung des Bodenlebens die eigentliche Wirkhypothese ist.</li>
+      </ul>
+      <h3>Noch offen</h3>
+      <ul>
+        <li><b>Kulturen</b> (Gemüse, Obst, Getreide), Anzahl Standorte je Bodenart, Einzelproben je Teilfläche, Ernteproben je Teilfläche und Laufzeit.</li>
+        <li><b>Preis Pflanzennährstoffe (PN)</b> in der Ernte, abhängig von Kultur und Parameterumfang.</li>
+      </ul>
+    </div>
+
+    <h3 class="sub-h">Kalkulation Matrix 3</h3>
+    <div class="calc-box" id="calc-m3"></div>
+  </section>
+
+  <!-- ===================== Matrix 4 ===================== -->
+  <section>
+    <div class="sec-head"><h2>4 · Untersuchungsmatrix Top-Mineral</h2></div>
+    <p class="lede" style="margin:0 0 16px">Fragestellung: Wie wird aus Sand lebendiger Boden? Geprüft werden Stoffe aus der Kreislaufwirtschaft, etwa Brauereikieselgur (Diatomeen), die als Filterabfall anfällt und schon organisches Futter für die Bakterien mitbringt. Grundregel: immer einen kleinen Anteil des vorhandenen Oberbodens beziehungsweise Waldbodens zumischen, damit von Beginn an ein aktives, stabiles Mikrobiom vorhanden ist.</p>
+    <div class="tablewrap">
+      <table class="mx">
+        <thead>
+          <tr>
+            <th class="lead">Material / Variante</th>
+            <th>KV</th><th>OrgA</th><th>C/N</th><th>pH</th><th>Salz</th><th>Nges</th><th>Npfl</th><th>KAK</th><th>MO</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="band b1"><td colspan="10">Phase 1 — Ausgangsmaterialien<span class="bd">Jedes Material pur charakterisieren, bevor gemischt wird.</span></td></tr>
+          <tr><td class="lead"><span class="probe">Sand</span><span class="meta">Ausgangsmaterial, nährstoff- und organikarm</span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td></tr>
+          <tr><td class="lead"><span class="probe">Brauereikieselgur (Diatomeen)</span><span class="meta">Reststoff aus der Bierfiltration, organisch beladen</span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td></tr>
+          <tr><td class="lead"><span class="probe">Oberboden / Waldboden</span><span class="meta">Mikrobiom-Starter, liefert aktives Bodenleben</span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td></tr>
+
+          <tr class="band b2"><td colspan="10">Phase 2 — Aufbauvarianten<span class="bd">Sand plus Kreislaufstoff, immer mit einem kleinen Anteil Oberboden als Mikrobiom-Starter. Kieselgur in Dosierungsstufen. Die Kontrolle ohne Kieselgur zeigt, was der Starter-Oberboden allein bewirkt.</span></td></tr>
+          <tr><td class="lead"><span class="probe">Kontrolle Sand + Starter-Oberboden</span><span class="tag-new">neu</span><span class="meta">ohne Kieselgur · Bezugsbasis für den Kieselgur-Effekt</span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td></tr>
+          <tr><td class="lead"><span class="probe">Sand + Kieselgur (+ Starter-Oberboden)</span><span class="meta">Kieselgur in Dosierungsstufen</span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td></tr>
+          <tr><td class="lead"><span class="probe">Sand + Kieselgur + Bakterien (+ Starter)</span><span class="meta">Svens Produkte zusätzlich</span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td></tr>
+
+          <tr class="band b3"><td colspan="10">Phase 3 — Organikaufbau über die Zeit<span class="bd">Zeitreihe über Monate bis Jahre für alle Varianten aus Phase 2 einschließlich Kontrolle. Leitgrößen sind Organik, C/N-Verhältnis und das Bodenleben.</span></td></tr>
+          <tr><td class="lead"><span class="probe">Zeitreihe Aufbau</span><span class="meta">fachlich begründete Zeitpunkte</span></td><td class="cell-off">–</td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="legend">
+      <div><code>KV</code><span>Korngrößenverteilung</span></div>
+      <div><code>OrgA</code><span>Organischer Anteil (Glühverlust)</span></div>
+      <div><code>C/N</code><span>C/N-Verhältnis</span></div>
+      <div><code>pH</code><span>pH-Wert (im 30-€-Paket)</span></div>
+      <div><code>Salz</code><span>Salzgehalt über Leitfähigkeit (im 30-€-Paket)</span></div>
+      <div><code>Nges</code><span>Gesamtnährstoffe</span></div>
+      <div><code>Npfl</code><span>pflanzenverfügbare Nährstoffe (im 30-€-Paket)</span></div>
+      <div><code>KAK</code><span>Kationenaustauschkapazität</span></div>
+      <div><code>MO</code><span>Mikroorganismen (Bodenleben)</span></div>
+    </div>
+
+    <div class="note">
+      <h3>Konzept</h3>
+      <ul>
+        <li><b>Ziel</b> — aus reinem Sand lebendigen Boden aufbauen, also Organik und ein stabiles Bodenleben etablieren.</li>
+        <li><b>Kreislaufstoffe</b> — zuerst Brauereikieselgur (Diatomeen), später weitere Reststoffe denkbar. Vorteil: bringt schon organisches Futter mit.</li>
+        <li><b>Mikrobiom-Starter</b> — immer ein kleiner Anteil des vorhandenen Oberbodens/Waldbodens, damit das Bodenleben von Beginn an aktiv und stabil ist.</li>
+        <li><b>Kontrolle</b> <span class="tag-new">neu</span> — ohne die Variante Sand + Starter ohne Kieselgur lässt sich nicht zeigen, wie viel des Organik- und Mikrobenaufbaus auf die Kieselgur zurückgeht. Sie ist in Matrix und Kalkulation ergänzt.</li>
+        <li><b>Leitgrößen</b> — Mikroorganismen, Organik (Glühverlust) und C/N zeigen, ob sich Boden bildet.</li>
+      </ul>
+      <h3>Zu klären, bevor die Kieselgur eingesetzt wird</h3>
+      <ul>
+        <li><span class="vs">Vorschlag</span><b>Schadstoffscreening der Brauereikieselgur</b> — analog zu Diatomit und Zeolith in Matrix 1 (Umweltanalytik, 265 €). Das ist noch nicht in der Kalkulation enthalten.</li>
+        <li><b>Rechtlicher Status</b> — die Kieselgur ist ein Abfall aus der Bierfiltration. Für den späteren Einsatz als Bodenhilfsstoff ist zu prüfen, unter welchen abfall- und düngemittelrechtlichen Voraussetzungen sie in Verkehr gebracht werden darf.</li>
+        <li><b>Arbeitsschutz</b> — Filterkieselgur kann je nach Aufbereitung kristallines Siliziumdioxid (Cristobalit) enthalten. Das Sicherheitsdatenblatt des Lieferanten ist vor dem Umgang im Labor zu prüfen.</li>
+      </ul>
+      <h3>Noch offen</h3>
+      <ul>
+        <li><b>Dosierungsstufen</b> für Kieselgur und Anteil Starter-Oberboden, Zeitpunkte der Zeitreihe, Laufzeit, weitere Kreislaufstoffe.</li>
+      </ul>
+    </div>
+
+    <h3 class="sub-h">Kalkulation Matrix 4</h3>
+    <div class="calc-box" id="calc-m4"></div>
+  </section>
+
+  <p class="foot">Die Matrizen 1 und 2 betreffen die Produktentwicklung an Substraten und belastetem Material, die Matrizen 3 und 4 die Feld- und Aufbauversuche. Step 3 und Step 4 in Matrix 1 wiederholen sich je Grundsubstrat (Golf, Fußball, Baum). Als „Vorschlag“ markierte Punkte sind fachliche Empfehlungen und noch nicht abgestimmt. Alle Preise netto.<br>Augsburg, 04.11.2026</p>
+</div>
+
+<script>
+(function(){
+  const STORE = "resoilution.calc.v1";
+  const PRICE_DEF = [
+    ["WG","Wassergehalt",15],["KV","Korngrößenverteilung",125],["OrgA","Organischer Anteil",45],
+    ["pH","pH-Wert (Matrix 1)",35],["Salz","Salzgehalt (Matrix 1)",25],["NS","Nährstoffsituation (Matrix 1)",25],
+    ["PAK","Paket Npfl + pH + LF",30],["MO","Mikroorganismen / Bakterien",165],["Pro","Proctor",160],
+    ["SD","Schüttdichte",45],["WK","Wasserkapazität",165],["kf","Wasserdurchlässigkeit",165],
+    ["WA","Wasseraufnahme",185],["UA","Umweltanalytik",265],["KAK","Kationenaustauschkapazität",65],
+    ["Nges","Gesamtnährstoffe",55],["CN","C/N-Verhältnis",55],
+    ["EM","Eluat Schwermetalle",null],["EAs","Eluat Arsen / Antimon",null],["ENO3","Eluat Nitrat",null],
+    ["ESO4","Eluat Sulfat",null],["GG","Schadstoff-Gesamtgehalt",null],["PN","Pflanzennährstoffe Ernte",null]
+  ];
+  const LBL = {}; PRICE_DEF.forEach(p => LBL[p[0]] = p[1]);
+  const SHORT = {PAK:"Paket",ENO3:"ENO₃",ESO4:"ESO₄",CN:"C/N"};
+  const sh = k => SHORT[k] || k;
+
+  const DEFAULT_INPUTS = {
+    m1n:1, m1kf:0,
+    m2n:1, m2stufen:3, m2bstufen:null, m2beste:null, m2zp:4, m2zyklen:null,
+    m3st:null, m3ep:null, m3ernte:null, m3jahre:null, m3kv:0,
+    m4n:1, m4stufen:null, m4zp:null
+  };
+
+  let state = { prices:{}, inputs:{...DEFAULT_INPUTS} };
+  PRICE_DEF.forEach(p => state.prices[p[0]] = p[2]);
+  try {
+    const raw = localStorage.getItem(STORE);
+    if (raw) {
+      const s = JSON.parse(raw);
+      if (s && s.prices) Object.assign(state.prices, s.prices);
+      if (s && s.inputs) Object.assign(state.inputs, s.inputs);
+    }
+  } catch(e) {}
+  function persist(){ try { localStorage.setItem(STORE, JSON.stringify(state)); } catch(e) {} }
+
+  const eur = v => v.toLocaleString("de-DE",{maximumFractionDigits:0}) + " €";
+  const I = k => { const v = state.inputs[k]; return (v === null || v === "" || isNaN(v)) ? null : Number(v); };
+  const mul = (...a) => a.some(x => x === null) ? null : a.reduce((s,x) => s*x, 1);
+
+  function perSample(params){
+    let known = 0; const missing = [];
+    params.forEach(k => { const p = state.prices[k]; if (p === null || p === "" || isNaN(p)) missing.push(k); else known += Number(p); });
+    return {known, missing};
+  }
+
+  // Matrix-Definitionen: Gruppen mit Zeilen {label, params, count, countText}
+  function defs(){
+    const m1n = I("m1n"), m1kf = I("m1kf");
+    const s4 = ["WG","NS","MO","WK","WA"].concat(m1kf ? ["kf"] : []);
+    const m2n = I("m2n"), st = I("m2stufen"), bst = I("m2bstufen"), beste = I("m2beste"), zp = I("m2zp"), zy = I("m2zyklen");
+    const st3 = I("m3st"), ep = I("m3ep"), er = I("m3ernte"), j = I("m3jahre"), kvOnly1 = I("m3kv");
+    const bodenFull = ["KV","OrgA","PAK","Nges","KAK","CN","MO"];
+    const bodenLater = kvOnly1 ? ["OrgA","PAK","Nges","KAK","CN","MO"] : bodenFull;
+    const m4n = I("m4n"), st4 = I("m4stufen"), zp4 = I("m4zp");
+    const tf = st3 === null ? null : 4*st3; // Teilflächen gesamt
+    const laterYears = j === null ? null : Math.max(j-1,0);
+    return {
+      m1: { title:"Matrix 1", sc:"s1", groups:[
+        {name:"Step 1 — Grundsubstrate", b:"b1", rows:[{label:"RTS Golf, RTS Fußball, Baumsubstrat", params:["WG","KV","OrgA","pH","Salz","NS","MO","Pro","SD","WK","kf"], count:mul(3,m1n), ct:"3 × n"}]},
+        {name:"Step 2 — Zuschlagstoffe", b:"b2", rows:[{label:"Diatomit, Zeolith", params:["SD","WA","UA"], count:mul(2,m1n), ct:"2 × n"}]},
+        {name:"Step 3 — Behandlungsvarianten", b:"b3", rows:[
+          {label:"+ Diatomit (3 Stufen × 3 Substrate)", params:["WK"], count:mul(9,m1n), ct:"9 × n"},
+          {label:"+ Zeolith (3 Stufen × 3 Substrate)", params:["WK"], count:mul(9,m1n), ct:"9 × n"},
+          {label:"+ Bakterien (3 Stufen × 3 Substrate)", params:["WK","MO"], count:mul(9,m1n), ct:"9 × n"}]},
+        {name:"Step 4 — Endmischungen", b:"b4", rows:[{label:"3 Mischungen × 3 Substrate" + (m1kf ? " · mit kf" : ""), params:s4, count:mul(9,m1n), ct:"9 × n"}]}
+      ]},
+      m2: { title:"Matrix 2", sc:"s2", groups:[
+        {name:"Phase 1 — Ausgangsmaterial", b:"b1", rows:[{label:"Kontrolle BM-F3", params:["WG","KV","SD","PAK","EM","EAs","ENO3","ESO4","GG"], count:mul(1,m2n), ct:"n"}]},
+        {name:"Phase 2–3 — Mineralische Behandlung", b:"b2", rows:[{label:"7 Varianten (Zeolith, Ferrihydrit, LDH, Diatomit, Kalk, 2 Kombis)", params:["WG","SD","PAK","EM","EAs","ENO3","ESO4"], count:mul(7,st,m2n), ct:"7 × Stufen × n"}]},
+        {name:"Phase 4–5 — Zeitverlauf & Stabilität", b:"b4", rows:[
+          {label:"Zeitreihe (beste Varianten + Kontrolle)", params:["PAK","EM","EAs","ENO3","ESO4","GG"], count:beste===null?null:mul(beste+1,zp,m2n), ct:"(beste + 1) × Zeitpunkte × n"},
+          {label:"Wiederholte Elution", params:["PAK","EM","EAs","ENO3","ESO4","GG"], count:beste===null?null:mul(beste+1,zy,m2n), ct:"(beste + 1) × Zyklen × n"},
+          {label:"pH-/Redox-Wechsel", params:["PAK","EM","EAs","ENO3","ESO4","GG"], count:beste===null?null:mul(beste+1,m2n), ct:"(beste + 1) × n"}]},
+        {name:"Phase 6 — Biologische Behandlung", b:"b3", rows:[{label:"5 Bakterienvarianten", params:["WG","PAK","EM","EAs","ENO3","ESO4"], count:mul(5,bst,m2n), ct:"5 × Stufen × n"}]}
+      ]},
+      m3: { title:"Matrix 3", sc:"s3", groups:[
+        {name:"Phase 1 — Baseline", b:"b1", rows:[{label:"Boden, 4 Teilflächen je Standort", params:bodenFull, count:mul(tf,ep), ct:"4 × Standorte × Einzelproben"}]},
+        {name:"Phase 2 — Abschluss Jahr 1", b:"b2", rows:[
+          {label:"Boden", params:bodenLater, count:mul(tf,ep), ct:"4 × Standorte × Einzelproben"},
+          {label:"Ernte", params:["PN"], count:mul(tf,er), ct:"4 × Standorte × Ernteproben"}]},
+        {name:"Phase 3 — Jahr 2 bis Laufzeitende", b:"b3", rows:[
+          {label:"Boden", params:bodenLater, count:mul(tf,ep,laterYears), ct:"wie Phase 2 × (Jahre − 1)"},
+          {label:"Ernte", params:["PN"], count:mul(tf,er,laterYears), ct:"wie Phase 2 × (Jahre − 1)"}]}
+      ]},
+      m4: { title:"Matrix 4", sc:"s4", groups:[
+        {name:"Phase 1 — Ausgangsmaterialien", b:"b1", rows:[{label:"Sand, Brauereikieselgur, Oberboden", params:["KV","OrgA","CN","PAK","Nges","KAK","MO"], count:mul(3,m4n), ct:"3 × n"}]},
+        {name:"Phase 2 — Aufbauvarianten", b:"b2", rows:[
+          {label:"Kontrolle Sand + Starter", params:["KV","OrgA","CN","PAK","Nges","KAK","MO"], count:mul(1,m4n), ct:"n"},
+          {label:"Sand + Kieselgur + Starter", params:["KV","OrgA","CN","PAK","Nges","KAK","MO"], count:mul(st4,m4n), ct:"Stufen × n"},
+          {label:"Sand + Kieselgur + Bakterien + Starter", params:["KV","OrgA","CN","PAK","Nges","KAK","MO"], count:mul(st4,m4n), ct:"Stufen × n"}]},
+        {name:"Phase 3 — Zeitreihe", b:"b3", rows:[{label:"alle Varianten aus Phase 2", params:["OrgA","CN","PAK","Nges","KAK","MO"], count:st4===null?null:mul(1+2*st4,zp4,m4n), ct:"(1 + 2 × Stufen) × Zeitpunkte × n"}]}
+      ]}
+    };
+  }
+
+  const INPUT_DEF = {
+    m1:[["m1n","Wiederholungen n","gilt für alle Steps"],["m1kf","kf in Step 4 (0 = nein, 1 = ja)","Vorschlag, siehe Hinweis oben"]],
+    m2:[["m2n","Wiederholungen n",""],["m2stufen","Dosierungsstufen mineralisch","Vorschlag 3, analog Matrix 1"],["m2bstufen","Dosierungsstufen Bakterien","noch offen"],["m2beste","Beste Varianten für Phase 4–5","noch offen"],["m2zp","Zeitpunkte Zeitreihe","Vorschlag 4 (0/7/28/90 Tage)"],["m2zyklen","Elutionszyklen","noch offen"]],
+    m3:[["m3st","Standorte je Bodenart","noch offen"],["m3ep","Einzelproben Boden je Teilfläche","noch offen"],["m3ernte","Ernteproben je Teilfläche","noch offen"],["m3jahre","Laufzeit in Jahren","1 bis 3"],["m3kv","KV nur in Phase 1 (0 = nein, 1 = ja)","Vorschlag, spart 125 € je Probe"]],
+    m4:[["m4n","Wiederholungen n",""],["m4stufen","Dosierungsstufen Kieselgur","noch offen"],["m4zp","Zeitpunkte Zeitreihe","noch offen"]]
+  };
+
+  function computeMatrix(m){
+    let total = 0, complete = true, samples = 0, samplesKnown = true; const missingAll = new Set();
+    const groups = m.groups.map(g => ({...g, rows:g.rows.map(r => {
+      const ps = perSample(r.params);
+      ps.missing.forEach(k => missingAll.add(k));
+      if (r.count === null) { complete = false; samplesKnown = false; return {...r, ps, sum:null}; }
+      samples += r.count;
+      if (ps.missing.length) complete = false;
+      const sum = r.count * ps.known; total += sum;
+      return {...r, ps, sum};
+    })}));
+    return {groups, total, complete, samples, samplesKnown, missingAll:[...missingAll]};
+  }
+
+  function renderInputs(key){
+    return '<div class="inputs">' + INPUT_DEF[key].map(([id,label,hint]) => {
+      const v = state.inputs[id];
+      return '<div class="inp"><label for="in-'+id+'">'+label+'</label><input id="in-'+id+'" data-in="'+id+'" type="number" min="0" step="1" inputmode="numeric" placeholder="offen" value="'+(v===null||v===undefined?"":v)+'">'+(hint?'<small>'+hint+'</small>':'')+'</div>';
+    }).join("") + '</div>';
+  }
+
+  function renderCalc(key, m){
+    const r = computeMatrix(m);
+    let h = renderInputs(key);
+    h += '<div class="tablewrap"><table class="ctable"><thead><tr><th>Position</th><th class="num">Proben</th><th class="num">je Probe</th><th class="num">Summe</th></tr></thead><tbody>';
+    r.groups.forEach(g => {
+      h += '<tr class="grp '+g.b+'"><td colspan="4">'+g.name+'</td></tr>';
+      g.rows.forEach(row => {
+        const miss = row.ps.missing.length ? '<span class="open">+ '+row.ps.missing.map(sh).join(", ")+' offen</span>' : '';
+        h += '<tr><td>'+row.label+'<span class="pk">'+row.params.map(sh).join(" · ")+' · Proben = '+row.ct+'</span></td>'
+          + '<td class="num">'+(row.count===null?'<span class="open">offen</span>':row.count)+'</td>'
+          + '<td class="num">'+eur(row.ps.known)+(miss?'<br>'+miss:'')+'</td>'
+          + '<td class="num">'+(row.sum===null?'<span class="open">offen</span>':eur(row.sum)+(row.ps.missing.length?'<br><span class="open">unvollständig</span>':''))+'</td></tr>';
+      });
+    });
+    h += '<tr class="total"><td>Summe '+m.title+(r.complete?'':' (bekannter Anteil)')+'</td><td class="num">'+(r.samplesKnown?r.samples:r.samples+'+')+'</td><td></td><td class="num">'+eur(r.total)+'</td></tr>';
+    h += '</tbody></table></div>';
+    const notes = [];
+    if (!r.complete) {
+      if (r.missingAll.length) notes.push('Ohne Preise für '+r.missingAll.map(k=>LBL[k]).join(", ")+'.');
+      if (!r.samplesKnown) notes.push('Positionen mit offener Probenzahl sind in der Summe nicht enthalten.');
+    }
+    if (key==="m1") notes.push('Stand 02.11.2026 waren es 14.730 € bei n = 1. Die Differenz ergibt sich aus dem neuen Preis für Mikroorganismen (165 € statt 160 €).');
+    if (key==="m2"||key==="m3"||key==="m4") notes.push('pH, Leitfähigkeit bzw. Salzgehalt und pflanzenverfügbare Nährstoffe sind über das 30-€-Paket gerechnet.');
+    h += '<p class="calc-note">'+notes.join(" ")+'</p>';
+    return {html:h, r};
+  }
+
+  function renderPrices(){
+    document.getElementById("prices").innerHTML = PRICE_DEF.map(([k,l]) => {
+      const v = state.prices[k];
+      return '<div class="pr"><span><code>'+sh(k)+'</code>'+l+'</span><input aria-label="Preis '+l+' in Euro" id="pr-'+k+'" data-pr="'+k+'" type="number" min="0" step="1" placeholder="offen" value="'+(v===null||v===undefined||v===""?"":v)+'"></div>';
+    }).join("");
+  }
+
+  function renderAll(keepFocus){
+    const d = defs(); const sums = {};
+    ["m1","m2","m3","m4"].forEach(k => {
+      const box = document.getElementById("calc-"+k);
+      const out = renderCalc(k, d[k]);
+      box.innerHTML = out.html; sums[k] = out.r;
+    });
+    const titles = {m1:"Bodenhilfsstoffe",m2:"Schadstoffe",m3:"Nährstoffe Lebensmittel",m4:"Top-Mineral"};
+    document.getElementById("summary").innerHTML = ["m1","m2","m3","m4"].map((k,i) => {
+      const r = sums[k];
+      return '<div class="sum s'+(i+1)+'"><div class="k">Matrix '+(i+1)+' · '+titles[k]+'</div><div class="v">'+eur(r.total)+'</div><div class="x">'+(r.complete?'vollständig · '+r.samples+' Proben':'<span class="open">unvollständig</span> · bekannter Anteil')+'</div></div>';
+    }).join("");
+    if (keepFocus) { const el = document.getElementById(keepFocus.id); if (el) { el.focus(); try { el.setSelectionRange(keepFocus.pos, keepFocus.pos); } catch(e) {} } }
+  }
+
+  document.addEventListener("input", e => {
+    const t = e.target; let changed = false;
+    const val = t.value === "" ? null : Number(t.value);
+    if (t.dataset.in) { state.inputs[t.dataset.in] = val; changed = true; }
+    if (t.dataset.pr) { state.prices[t.dataset.pr] = val; changed = true; }
+    if (!changed) return;
+    persist();
+    let pos = null; try { pos = t.selectionStart; } catch(err) {}
+    if (t.dataset.pr) renderAll(); else renderAll({id:t.id, pos});
+  });
+  document.getElementById("resetPrices").addEventListener("click", () => {
+    PRICE_DEF.forEach(p => state.prices[p[0]] = p[2]);
+    state.inputs = {...DEFAULT_INPUTS};
+    persist(); renderPrices(); renderAll();
+  });
+
+  renderPrices(); renderAll();
+})();
+</script>
+
+</body></html>
