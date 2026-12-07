@@ -356,11 +356,11 @@ async function boot(){
 
 // ---------- Routing ----------
 const ROUTES = ["uebersicht","projekte","kunden","lieferanten","produkte","angebote","rechnungen","stunden","fdb","proben","analysen","labore","auswertung","ce","assistent","onboarding","postfach"];
-// Externe Rolle (z.B. Sven): Forschungsdatenbank, CE-Kennzeichnung, Produkte und Projekte (keine Stunden)
+// Externe Rolle (z.B. Sven): Forschungsdatenbank, CE-Kennzeichnung, Produkte, Projekte und Lieferanten (keine Stunden)
 const isExtern = () => S.role==="extern";
-const EXTERN_OK = ["fdb","proben","analysen","labore","auswertung","ce","produkte","projekte"];
+const EXTERN_OK = ["fdb","proben","analysen","labore","auswertung","ce","produkte","projekte","lieferanten"];
 // Welche Menuepunkte extern sieht (fdb bzw. ce buendeln ihre Unterseiten)
-const EXTERN_NAV = ["fdb","ce","produkte","projekte"];
+const EXTERN_NAV = ["fdb","ce","produkte","projekte","lieferanten"];
 const routeAllowed = r => !isExtern() || EXTERN_OK.includes(r);
 const route = () => { const h=(location.hash||"").slice(1); const r = ROUTES.includes(h)? h : (isExtern()?"ce":"uebersicht"); return routeAllowed(r)? r : (isExtern()?"ce":"uebersicht"); };
 window.addEventListener("hashchange", ()=>{ render(); window.scrollTo(0,0); });
