@@ -598,6 +598,7 @@ function showProjekt(id){
     h += '</tbody></table></div>'; }
   else h += '<div class="empty">Diesem Projekt sind noch keine Proben zugeordnet.</div>';
   h += notesBlock("projekte", p);
+  h += literaturBlock("projekte", p);
   h += '<div class="mf">'+(canW()?'<button class="btn ghost" data-editprojekt="'+esc(p.id)+'">Projekt bearbeiten</button>':'')+'<button class="btn" data-close>Schließen</button></div>';
   openModal(h, ()=>showProjekt(id));
 }
@@ -849,6 +850,17 @@ function notesBlock(col, doc){
   const n = (doc.notizen||[]).slice().sort((a,b)=>(b.when||"").localeCompare(a.when||""));
   h += '<div class="notes">'+(n.length? n.map(x=>'<div class="note"><div class="w">'+esc(nameOf(x.who))+' · '+fmtDT(x.when)+'</div>'+esc(x.text).replace(/\n/g,"<br>")+'</div>').join("") : '<div class="sub">Noch keine Notizen.</div>')+'</div>';
   if(canW()) h += '<div class="addnote"><textarea id="noteTxt" placeholder="Notiz hinzufügen …" aria-label="Notiz"></textarea><button class="btn sm" data-addnote="'+col+'" data-doc="'+esc(doc.id)+'">Speichern</button></div>';
+  return h;
+}
+
+// Literaturquellen eines Dokuments (Projekt) als anklickbare Links, pflegbar
+function literaturBlock(col, doc){
+  let h = sectionH("Literatur");
+  const lit = (doc.literatur||[]);
+  h += '<div class="notes">'+(lit.length
+    ? lit.map((x,i)=>'<div class="note" style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start"><a href="'+esc(x.url||"#")+'" target="_blank" rel="noopener">'+esc(x.text||x.url||"Quelle")+'</a>'+(canW()?'<button class="btn ghost sm" data-dellit="'+i+'" data-litcol="'+col+'" data-litdoc="'+esc(doc.id)+'" aria-label="Quelle entfernen">×</button>':'')+'</div>').join("")
+    : '<div class="sub">Noch keine Literaturquellen.</div>')+'</div>';
+  if(canW()) h += '<div class="addnote" style="display:flex;flex-wrap:wrap;gap:8px"><input id="litText" type="text" placeholder="Titel der Quelle" aria-label="Titel der Quelle" style="flex:2 1 220px"><input id="litUrl" type="url" placeholder="https://…" aria-label="Link zur Quelle" style="flex:2 1 220px"><button class="btn sm" data-addlit="'+col+'" data-doc="'+esc(doc.id)+'">Hinzufügen</button></div>';
   return h;
 }
 
@@ -1848,7 +1860,7 @@ render = function(){ _render(); if(modalRerender){ const m=$("#modalRoot"); cons
 
 // ---------- Ereignisse ----------
 document.addEventListener("click", async e=>{
-  const t = e.target.closest("[data-act],[data-lief],[data-editlief],[data-kunde],[data-editkunde],[data-produkt],[data-editprodukt],[data-probe],[data-projekt],[data-notiz],[data-kpi],[data-ana],[data-close],[data-editset],[data-editprojekt],[data-editana],[data-editlab],[data-addnote],[data-pfkunde],[data-pflief],[data-openbeleg],[data-editbeleg],[data-copybeleg],[data-belegpdf],[data-setstatus],[data-send],[data-firma],[data-newbeleg],[data-editstunde],#kiRun,#kiStop,#kiSave,#kiRegelnSave");
+  const t = e.target.closest("[data-act],[data-lief],[data-editlief],[data-kunde],[data-editkunde],[data-produkt],[data-editprodukt],[data-probe],[data-projekt],[data-notiz],[data-kpi],[data-ana],[data-close],[data-editset],[data-editprojekt],[data-editana],[data-editlab],[data-addnote],[data-addlit],[data-dellit],[data-pfkunde],[data-pflief],[data-openbeleg],[data-editbeleg],[data-copybeleg],[data-belegpdf],[data-setstatus],[data-send],[data-firma],[data-newbeleg],[data-editstunde],#kiRun,#kiStop,#kiSave,#kiRegelnSave");
   if(e.target.id==="mbg"){ closeModal(); return; }
   if(!t) return;
   if(t.hasAttribute("data-close")){ closeModal(); return; }
@@ -1894,6 +1906,8 @@ document.addEventListener("click", async e=>{
   if(t.dataset.editana) return editAnalyse(t.dataset.editana);
   if(t.dataset.editlab) return editLabor(t.dataset.editlab);
   if(t.dataset.addnote){ const txt=$("#noteTxt").value.trim(); if(!txt) return; const col=t.dataset.addnote, id=t.dataset.doc; const src=byId(S[col],id); const d=clone(src); delete d.id; d.notizen=d.notizen||[]; d.notizen.push({when:new Date().toISOString(), who:S.meId||"", text:txt}); $("#noteTxt").value=""; await write(col,id,d); toast("Notiz gespeichert"); return; }
+  if(t.dataset.addlit){ const text=($("#litText").value||"").trim(); let url=($("#litUrl").value||"").trim(); if(!url){ toast("Bitte einen Link angeben."); return; } if(!/^https?:\/\//i.test(url)) url="https://"+url; const col=t.dataset.addlit, id=t.dataset.doc; const src=byId(S[col],id); const d=clone(src); delete d.id; d.literatur=d.literatur||[]; d.literatur.push({text:text||url, url}); await write(col,id,d); toast("Quelle hinzugefügt"); return; }
+  if(t.dataset.dellit!=null && t.dataset.dellit!==""){ const i=+t.dataset.dellit, col=t.dataset.litcol, id=t.dataset.litdoc; const src=byId(S[col],id); const d=clone(src); delete d.id; if(Array.isArray(d.literatur)) d.literatur.splice(i,1); await write(col,id,d); toast("Quelle entfernt"); return; }
   if(t.id==="kiRegelnSave"){ await write("einstellungen","ki",{regeln:$("#kiRegeln").value}); toast("Regeln gespeichert"); return; }
   if(t.id==="kiStop"){ S.kiCtl&&S.kiCtl.abort(); return; }
   if(t.id==="kiSave"){ const id=S.db.collection("auswertungen").doc().id; await write("auswertungen",id,{projektId:S.kiSel.projekt, setId:S.kiSel.set, when:new Date().toISOString(), who:S.meId||"", text:S.kiText}); S.kiText=""; render(); toast("Auswertung gespeichert"); return; }
