@@ -291,7 +291,7 @@ const SET_COLORS = ["s1","s2","s3","s4"];
 const TEAM_DEFAULT = ["Selina","Nadi","Paul","Vitus","Philipp","Harry","Sven"];
 const S = { projekte:[], proben:[], lieferanten:[], analysen:[], labore:[], auswertungen:[], notizen:[], kunden:[], produkte:[], angebote:[], rechnungen:[], stunden:[], ce:[], vertrieb:[], todos:[], termine:[], firma:null, angFilter:{q:"",status:""}, rechFilter:{q:"",status:""}, sFilter:{q:"",wer:"",von:"",bis:""}, ki:{regeln:""}, team:TEAM_DEFAULT.slice(),
   meId:null, role:"", canWrite:null, readOnly:false, assets:null, sample:null, user:null, db:null, ceSel:"",
-  loaded:{}, filter:{q:"",projekt:"",status:"",labor:""}, kFilter:{q:"",land:""}, vFilter:{q:"",prio:"",wer:""}, pFilter:{q:""}, aFilter:{projekt:"",kategorie:""}, kiSel:{projekt:"",set:""}, kiBusy:false, kiText:"", kiCtl:null };
+  loaded:{}, filter:{q:"",projekt:"",status:"",labor:""}, kFilter:{q:"",land:""}, vFilter:{q:"",prio:"",wer:""}, todoSort:"person", pFilter:{q:""}, aFilter:{projekt:"",kategorie:""}, kiSel:{projekt:"",set:""}, kiBusy:false, kiText:"", kiCtl:null };
 
 const $ = s => document.querySelector(s);
 const esc = v => String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -600,30 +600,49 @@ function vUebersicht(){
   h += '</div>';
   return h;
 }
-// Gemeinsame To-Do-Liste (Collection todos), nach Person gruppiert
+// Gemeinsame To-Do-Liste (Collection todos) mit Faelligkeit, Bearbeiten und Sortierung
+function todoRow(t){
+  const today=new Date(); today.setHours(0,0,0,0);
+  const fd=t.faellig?kalDate(t.faellig):null; const due=fd&&fd<=today;
+  const fstr = fd? '<span class="sub" style="margin-left:6px;white-space:nowrap'+(due?';color:var(--warn,#b5651d);font-weight:600':'')+'">'+(due?'⏰ ':'')+fd.toLocaleDateString("de-DE")+'</span>' : '';
+  return '<div style="display:flex;gap:8px;align-items:flex-start;padding:4px 0"><input type="checkbox" data-todotoggle="'+esc(t.id)+'" aria-label="erledigt">'
+    + '<span style="flex:1'+(canW()?';cursor:pointer':'')+'"'+(canW()?' data-todoedit="'+esc(t.id)+'"':'')+'>'+esc(t.text)+fstr+'</span>'
+    + (canW()?'<button class="xbtn" data-todoedit="'+esc(t.id)+'" aria-label="Bearbeiten" title="Bearbeiten" style="line-height:1">✎</button><button class="xbtn" data-tododel="'+esc(t.id)+'" aria-label="Löschen" title="Löschen" style="line-height:1">×</button>':'')
+    + '</div>';
+}
 function todoPanel(){
   const team = teamOpts();
   const todos = (S.todos||[]).slice();
   const open = todos.filter(t=>!t.erledigt);
   const done = todos.filter(t=>t.erledigt);
-  let h = '<div class="panel"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h3 style="margin:0">To-Dos</h3><span class="sub">'+open.length+' offen</span></div>';
-  if(canW()) h += '<div style="display:flex;flex-wrap:wrap;gap:8px;margin:10px 0"><input id="todoText" type="text" placeholder="Neues To-Do …" aria-label="To-Do" style="flex:3 1 220px"><select id="todoWer" aria-label="Wer" style="flex:1 1 120px"><option value="">Wer?</option>'+team.map(p=>'<option>'+esc(p)+'</option>').join("")+'</select><button class="btn sm" data-act="addTodo">Hinzufügen</button></div>';
+  const sort = S.todoSort||"person";
+  const byF=(a,b)=>((a.faellig||"9999").localeCompare(b.faellig||"9999"))||((a.when||"").localeCompare(b.when||""));
+  let h = '<div class="panel"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h3 style="margin:0">To-Dos</h3><div style="display:flex;align-items:center;gap:8px"><span class="sub">'+open.length+' offen</span><select id="todoSort" aria-label="Sortieren"><option value="person"'+(sort==="person"?" selected":"")+'>nach Person</option><option value="faellig"'+(sort==="faellig"?" selected":"")+'>nach Fälligkeit</option></select></div></div>';
+  if(canW()) h += '<div style="display:flex;flex-wrap:wrap;gap:8px;margin:10px 0"><input id="todoText" type="text" placeholder="Neues To-Do …" aria-label="To-Do" style="flex:3 1 200px"><select id="todoWer" aria-label="Wer" style="flex:1 1 120px"><option value="">Wer?</option>'+team.map(p=>'<option>'+esc(p)+'</option>').join("")+'</select><input id="todoFaellig" type="date" aria-label="Fällig am" title="Fällig am" style="flex:1 1 150px"><button class="btn sm" data-act="addTodo">Hinzufügen</button></div>';
   if(!open.length) h += '<div class="empty" style="margin-top:6px">'+(S.loaded.todos?'Keine offenen To-Dos.':'Daten werden geladen …')+'</div>';
-  else {
-    const byWer = {};
-    open.forEach(t=>{ const w=t.wer||"Ohne Zuordnung"; (byWer[w]=byWer[w]||[]).push(t); });
+  else if(sort==="faellig"){
+    h += '<div style="margin-top:6px">'+open.slice().sort(byF).map(todoRow).join("")+'</div>';
+  } else {
+    const byWer={}; open.forEach(t=>{ const w=t.wer||"Ohne Zuordnung"; (byWer[w]=byWer[w]||[]).push(t); });
     h += '<div style="display:flex;flex-wrap:wrap;gap:16px;margin-top:6px">';
     Object.keys(byWer).sort().forEach(w=>{
-      h += '<div style="flex:1 1 220px;min-width:190px"><div class="sub" style="font-weight:600;margin-bottom:4px">'+esc(w)+' ('+byWer[w].length+')</div>';
-      byWer[w].sort((a,b)=>(a.when||"").localeCompare(b.when||"")).forEach(t=>{
-        h += '<div style="display:flex;gap:8px;align-items:flex-start;padding:4px 0"><input type="checkbox" data-todotoggle="'+esc(t.id)+'" aria-label="erledigt"><span style="flex:1">'+esc(t.text)+'</span>'+(canW()?'<button class="xbtn" data-tododel="'+esc(t.id)+'" aria-label="Löschen" style="line-height:1">×</button>':'')+'</div>';
-      });
-      h += '</div>';
+      h += '<div style="flex:1 1 240px;min-width:200px"><div class="sub" style="font-weight:600;margin-bottom:4px">'+esc(w)+' ('+byWer[w].length+')</div>'+byWer[w].slice().sort(byF).map(todoRow).join("")+'</div>';
     });
     h += '</div>';
   }
   if(done.length) h += '<div class="sub" style="margin-top:10px">'+done.length+' erledigt · <a href="#" data-todoclear style="color:inherit">erledigte entfernen</a></div>';
   return h + '</div>';
+}
+function editTodo(id){
+  const t=id?clone(byId(S.todos,id)):{};
+  let h='<div class="mh"><h3>'+(id?"To-Do bearbeiten":"To-Do")+'</h3><button class="xbtn" data-close aria-label="Schließen">×</button></div><form id="fTodo" class="form">'
+    + fld("text","To-Do",t.text,"full",true)
+    + sel("wer","Wer",teamOpts(),t.wer,true)
+    + fld("faellig","Fällig am",t.faellig,"","","date")
+    + '</form><div class="mf">'+(id?'<span class="left" id="delWrap"><button class="btn danger sm" data-askdel>Löschen</button></span>':'')+'<button class="btn ghost" data-close>Abbrechen</button><button class="btn" id="saveTodo">Speichern</button></div>';
+  openModal(h);
+  $("#saveTodo").onclick=async()=>{ const f=formData("#fTodo"); if(!f.text){ toast("Bitte einen Text eingeben."); return; } Object.assign(t,f); delete t.id; if(!id){ t.erledigt=false; t.when=new Date().toISOString(); t.by=S.meId||""; } const docId=id||S.db.collection("todos").doc().id; await write("todos",docId,t); closeModal(); toast("Gespeichert"); };
+  wireDelete(async()=>{ await remove("todos",id); closeModal(); toast("To-Do gelöscht"); });
 }
 // Gemeinsamer Kalender (Collection termine) + faellige Wiedervorlagen aus dem Vertrieb
 function kalDate(s){ let m=String(s||"").match(/^(\d{4})-(\d{2})-(\d{2})/); if(m) return new Date(+m[1],+m[2]-1,+m[3]); m=String(s||"").match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})/); if(m) return new Date(+m[3],+m[2]-1,+m[1]); return null; }
@@ -2023,7 +2042,7 @@ render = function(){ _render(); if(modalRerender){ const m=$("#modalRoot"); cons
 
 // ---------- Ereignisse ----------
 document.addEventListener("click", async e=>{
-  const t = e.target.closest("[data-act],[data-lief],[data-editlief],[data-kunde],[data-editkunde],[data-vertrieb],[data-termin],[data-tododel],[data-todoclear],[data-produkt],[data-editprodukt],[data-probe],[data-projekt],[data-notiz],[data-kpi],[data-ana],[data-close],[data-editset],[data-editprojekt],[data-editana],[data-editlab],[data-addnote],[data-addlit],[data-dellit],[data-pfkunde],[data-pflief],[data-openbeleg],[data-editbeleg],[data-copybeleg],[data-belegpdf],[data-setstatus],[data-send],[data-firma],[data-newbeleg],[data-editstunde],#kiRun,#kiStop,#kiSave,#kiRegelnSave");
+  const t = e.target.closest("[data-act],[data-lief],[data-editlief],[data-kunde],[data-editkunde],[data-vertrieb],[data-termin],[data-todoedit],[data-tododel],[data-todoclear],[data-produkt],[data-editprodukt],[data-probe],[data-projekt],[data-notiz],[data-kpi],[data-ana],[data-close],[data-editset],[data-editprojekt],[data-editana],[data-editlab],[data-addnote],[data-addlit],[data-dellit],[data-pfkunde],[data-pflief],[data-openbeleg],[data-editbeleg],[data-copybeleg],[data-belegpdf],[data-setstatus],[data-send],[data-firma],[data-newbeleg],[data-editstunde],#kiRun,#kiStop,#kiSave,#kiRegelnSave");
   if(e.target.id==="mbg"){ closeModal(); return; }
   if(!t) return;
   if(t.hasAttribute("data-close")){ closeModal(); return; }
@@ -2061,7 +2080,8 @@ document.addEventListener("click", async e=>{
   if(t.dataset.vertrieb) return editVertrieb(t.dataset.vertrieb);
   if(act==="newTermin") return editTermin(null);
   if(t.dataset.termin) return editTermin(t.dataset.termin);
-  if(act==="addTodo"){ const el=$("#todoText"); const text=(el&&el.value||"").trim(); if(!text){ toast("Bitte ein To-Do eingeben."); return; } const wer=($("#todoWer")&&$("#todoWer").value)||""; const docId=S.db.collection("todos").doc().id; await write("todos",docId,{text, wer, erledigt:false, when:new Date().toISOString(), by:S.meId||""}); if(el) el.value=""; toast("To-Do hinzugefügt"); return; }
+  if(act==="addTodo"){ const el=$("#todoText"); const text=(el&&el.value||"").trim(); if(!text){ toast("Bitte ein To-Do eingeben."); return; } const wer=($("#todoWer")&&$("#todoWer").value)||""; const faellig=($("#todoFaellig")&&$("#todoFaellig").value)||""; const docId=S.db.collection("todos").doc().id; await write("todos",docId,{text, wer, faellig, erledigt:false, when:new Date().toISOString(), by:S.meId||""}); if(el) el.value=""; const fe=$("#todoFaellig"); if(fe) fe.value=""; toast("To-Do hinzugefügt"); return; }
+  if(t.dataset.todoedit) return editTodo(t.dataset.todoedit);
   if(t.dataset.tododel){ const d=byId(S.todos,t.dataset.tododel); if(d){ await remove("todos",t.dataset.tododel); toast("To-Do gelöscht"); } return; }
   if(t.hasAttribute("data-todoclear")){ e.preventDefault(); const erl=(S.todos||[]).filter(x=>x.erledigt); for(const x of erl){ await remove("todos",x.id); } toast("Erledigte entfernt"); return; }
   if(t.dataset.editprodukt) return editProdukt(t.dataset.editprodukt);
@@ -2103,6 +2123,7 @@ document.addEventListener("change", async e=>{
   if(id==="vphase"){ S.vFilter.phase=e.target.value; render(); }
   if(id==="vprio"){ S.vFilter.prio=e.target.value; render(); }
   if(id==="vwer"){ S.vFilter.wer=e.target.value; render(); }
+  if(id==="todoSort"){ S.todoSort=e.target.value; render(); }
   if(id==="angstatus"){ S.angFilter.status=e.target.value; render(); }
   if(id==="rechstatus"){ S.rechFilter.status=e.target.value; render(); }
   if(id==="swer"){ S.sFilter.wer=e.target.value; render(); }
