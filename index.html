@@ -252,13 +252,15 @@ const PROBEN_STATUS = [
 ];
 const AUF_STATUS = [["geplant","p-mute"],["versandt","p-warn"],["Ergebnis da","p-s1"]];
 const PROJ_STATUS = [["in Planung","p-s3"],["laufend","p-s1"],["pausiert","p-mute"],["abgeschlossen","p-s4"]];
+const VERTRIEB_PRIO = [["sehr hoch","p-warn"],["hoch","p-s3"],["mittel","p-s2"],["niedrig","p-mute"]];
+const VERTRIEB_PHASE = [["offen","p-mute"],["angefragt","p-s3"],["warte auf Antwort","p-warn"],["auf Wiedervorlage","p-s2"],["Termin vereinbart","p-s1"],["gewonnen","p-s4"],["kein Interesse","p-mute"]];
 const MATERIAL = ["Grundsubstrat","Zuschlagstoff","Mischung / Behandlungsvariante","Belastetes Material","Bodenprobe Feld","Ernteprobe","Bakterienprodukt","Kreislaufstoff","Sonstiges"];
 const SET_COLORS = ["s1","s2","s3","s4"];
 
 const TEAM_DEFAULT = ["Selina","Nadi","Paul","Vitus","Philipp","Harry","Sven"];
-const S = { projekte:[], proben:[], lieferanten:[], analysen:[], labore:[], auswertungen:[], notizen:[], kunden:[], produkte:[], angebote:[], rechnungen:[], stunden:[], ce:[], firma:null, angFilter:{q:"",status:""}, rechFilter:{q:"",status:""}, sFilter:{q:"",wer:"",von:"",bis:""}, ki:{regeln:""}, team:TEAM_DEFAULT.slice(),
+const S = { projekte:[], proben:[], lieferanten:[], analysen:[], labore:[], auswertungen:[], notizen:[], kunden:[], produkte:[], angebote:[], rechnungen:[], stunden:[], ce:[], vertrieb:[], todos:[], termine:[], firma:null, angFilter:{q:"",status:""}, rechFilter:{q:"",status:""}, sFilter:{q:"",wer:"",von:"",bis:""}, ki:{regeln:""}, team:TEAM_DEFAULT.slice(),
   meId:null, role:"", canWrite:null, readOnly:false, assets:null, sample:null, user:null, db:null, ceSel:"",
-  loaded:{}, filter:{q:"",projekt:"",status:"",labor:""}, kFilter:{q:"",land:""}, pFilter:{q:""}, aFilter:{projekt:"",kategorie:""}, kiSel:{projekt:"",set:""}, kiBusy:false, kiText:"", kiCtl:null };
+  loaded:{}, filter:{q:"",projekt:"",status:"",labor:""}, kFilter:{q:"",land:""}, vFilter:{q:"",prio:"",wer:""}, pFilter:{q:""}, aFilter:{projekt:"",kategorie:""}, kiSel:{projekt:"",set:""}, kiBusy:false, kiText:"", kiCtl:null };
 
 const $ = s => document.querySelector(s);
 const esc = v => String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -351,6 +353,9 @@ async function boot(){
       subscribe("rechnungen","rechnungen");
       subscribe("stunden","stunden");
       subscribe("ce","ce");
+      subscribe("vertrieb","vertrieb");
+      subscribe("todos","todos");
+      subscribe("termine","termine");
       db.collection("einstellungen").onSnapshot(snap=>{ const d=snap.docs.find(x=>x.id==="ki"); S.ki = d? clone(d.data()) : {regeln:""}; const t=snap.docs.find(x=>x.id==="team"); const tm=t&&t.data().mitglieder; S.team = Array.isArray(tm)&&tm.length? tm.slice() : TEAM_DEFAULT.slice(); const fr=snap.docs.find(x=>x.id==="firma"); S.firma = fr? fr.data() : null; S.loaded.ki=true; render(); }, ()=>{});
     }
     clearTimeout(slow); S.slow=false;
@@ -359,7 +364,7 @@ async function boot(){
 }
 
 // ---------- Routing ----------
-const ROUTES = ["uebersicht","projekte","kunden","lieferanten","produkte","angebote","rechnungen","stunden","fdb","proben","analysen","labore","auswertung","ce","assistent","onboarding","postfach"];
+const ROUTES = ["uebersicht","projekte","kunden","vertrieb","lieferanten","produkte","angebote","rechnungen","stunden","fdb","proben","analysen","labore","auswertung","ce","assistent","onboarding","postfach"];
 // Externe Rolle (z.B. Sven): Uebersicht, Forschungsdatenbank, CE-Kennzeichnung, Produkte, Projekte und Lieferanten (keine Stunden)
 const isExtern = () => S.role==="extern";
 const EXTERN_OK = ["uebersicht","fdb","proben","analysen","labore","auswertung","ce","produkte","projekte","lieferanten"];
@@ -396,7 +401,7 @@ function render(){
   for(const k in cnt){ const el=$("#c-"+k); if(el) el.textContent = cnt[k]||""; }
   const v=$("#view");
   const ae=document.activeElement; const keep = ae && ae.id && v.contains(ae) ? {id:ae.id, pos: (()=>{try{return ae.selectionStart}catch(e){return null}})()} : null;
-  const view = ({uebersicht:vUebersicht, projekte:vProjekte, proben:vProben, lieferanten:vLieferanten, analysen:vAnalysen, labore:vLabore, auswertung:vAuswertung, ce:vCe, assistent:vAssistent, kunden:vKunden, produkte:vProdukte, angebote:vAngebote, rechnungen:vRechnungen, stunden:vStunden, fdb:vFdb, onboarding:vOnboarding, postfach:vPostfach}[r])();
+  const view = ({uebersicht:vUebersicht, projekte:vProjekte, proben:vProben, lieferanten:vLieferanten, analysen:vAnalysen, labore:vLabore, auswertung:vAuswertung, ce:vCe, assistent:vAssistent, kunden:vKunden, vertrieb:vVertrieb, produkte:vProdukte, angebote:vAngebote, rechnungen:vRechnungen, stunden:vStunden, fdb:vFdb, onboarding:vOnboarding, postfach:vPostfach}[r])();
   v.innerHTML = banner() + (FDB_GROUP.includes(r)? fdbSubnav(r) : "") + view;
   const up=document.getElementById("upWrap"); if(up) up.hidden = (r!=="uebersicht");
   if(keep){ const el=document.getElementById(keep.id); if(el){ el.focus(); if(keep.pos!=null) try{el.setSelectionRange(keep.pos,keep.pos)}catch(e){} } }
@@ -548,18 +553,81 @@ function vUebersicht(){
     + kpi("Aufträge beim Labor", beimLabor.length, "versandt, Ergebnis ausstehend","var(--warn)","#proben","beim Labor")
     + kpi("Ergebnisse auszuwerten", ergebnisDa, "Status „Ergebnisse da“","var(--s4)","#auswertung")
     + '</div>';
-  h += '<div class="grid2"><div class="panel"><h3>Beim Labor</h3>';
+  h += todoPanel();
+  h += kalenderPanel();
+  h += '<div class="panel"><h3>Beim Labor</h3>';
   if(!beimLabor.length) h += '<div class="empty">Keine Aufträge unterwegs. Aufträge legst du in der Probe unter „Laboraufträge“ an.</div>';
   else { h += '<div class="tw"><table class="t"><thead><tr><th>Probe</th><th>Labor</th><th>Versandt</th><th>Analysen</th></tr></thead><tbody>';
     beimLabor.sort((x,y)=>(x.a.versand||"").localeCompare(y.a.versand||"")).forEach(({p,a})=>{ const l=lab(a.labor); h+='<tr class="click" data-probe="'+esc(p.id)+'" tabindex="0"><td class="mono">'+esc(p.nr)+'<span class="sub">'+esc(p.bezeichnung)+'</span></td><td>'+esc(l?l.name:"–")+'</td><td>'+fmtD(a.versand)+'</td><td>'+(a.analysen||[]).map(c=>'<span class="chip plain">'+esc(c)+'</span>').join("")+'</td></tr>'; });
     h += '</tbody></table></div>'; }
-  h += '</div><div class="panel"><h3>Zuletzt eingegangen</h3>';
+  h += '</div>';
+  h += '<div class="panel"><h3>Zuletzt eingegangen</h3>';
   if(!recent.length) h += '<div class="empty"><b>Noch keine Proben</b>Erfasse die erste Lieferantenprobe über „Probe erfassen“.</div>';
   else { h += '<div class="tw"><table class="t"><thead><tr><th>Probe</th><th>Projekt</th><th>Eingang</th><th>Status</th></tr></thead><tbody>';
     recent.forEach(p=>{ const pj=proj(p.projektId); h+='<tr class="click" data-probe="'+esc(p.id)+'" tabindex="0"><td class="mono">'+esc(p.nr)+'<span class="sub">'+esc(p.bezeichnung)+'</span></td><td>'+esc(pj?pj.kurz||pj.titel:"–")+'</td><td>'+fmtD(p.eingang)+'</td><td>'+pill(p.status,PROBEN_STATUS)+'</td></tr>'; });
     h += '</tbody></table></div>'; }
-  h += '</div></div>';
+  h += '</div>';
   return h;
+}
+// Gemeinsame To-Do-Liste (Collection todos), nach Person gruppiert
+function todoPanel(){
+  const team = teamOpts();
+  const todos = (S.todos||[]).slice();
+  const open = todos.filter(t=>!t.erledigt);
+  const done = todos.filter(t=>t.erledigt);
+  let h = '<div class="panel"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h3 style="margin:0">To-Dos</h3><span class="sub">'+open.length+' offen</span></div>';
+  if(canW()) h += '<div style="display:flex;flex-wrap:wrap;gap:8px;margin:10px 0"><input id="todoText" type="text" placeholder="Neues To-Do …" aria-label="To-Do" style="flex:3 1 220px"><select id="todoWer" aria-label="Wer" style="flex:1 1 120px"><option value="">Wer?</option>'+team.map(p=>'<option>'+esc(p)+'</option>').join("")+'</select><button class="btn sm" data-act="addTodo">Hinzufügen</button></div>';
+  if(!open.length) h += '<div class="empty" style="margin-top:6px">'+(S.loaded.todos?'Keine offenen To-Dos.':'Daten werden geladen …')+'</div>';
+  else {
+    const byWer = {};
+    open.forEach(t=>{ const w=t.wer||"Ohne Zuordnung"; (byWer[w]=byWer[w]||[]).push(t); });
+    h += '<div style="display:flex;flex-wrap:wrap;gap:16px;margin-top:6px">';
+    Object.keys(byWer).sort().forEach(w=>{
+      h += '<div style="flex:1 1 220px;min-width:190px"><div class="sub" style="font-weight:600;margin-bottom:4px">'+esc(w)+' ('+byWer[w].length+')</div>';
+      byWer[w].sort((a,b)=>(a.when||"").localeCompare(b.when||"")).forEach(t=>{
+        h += '<div style="display:flex;gap:8px;align-items:flex-start;padding:4px 0"><input type="checkbox" data-todotoggle="'+esc(t.id)+'" aria-label="erledigt"><span style="flex:1">'+esc(t.text)+'</span>'+(canW()?'<button class="xbtn" data-tododel="'+esc(t.id)+'" aria-label="Löschen" style="line-height:1">×</button>':'')+'</div>';
+      });
+      h += '</div>';
+    });
+    h += '</div>';
+  }
+  if(done.length) h += '<div class="sub" style="margin-top:10px">'+done.length+' erledigt · <a href="#" data-todoclear style="color:inherit">erledigte entfernen</a></div>';
+  return h + '</div>';
+}
+// Gemeinsamer Kalender (Collection termine) + faellige Wiedervorlagen aus dem Vertrieb
+function kalDate(s){ let m=String(s||"").match(/^(\d{4})-(\d{2})-(\d{2})/); if(m) return new Date(+m[1],+m[2]-1,+m[3]); m=String(s||"").match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})/); if(m) return new Date(+m[3],+m[2]-1,+m[1]); return null; }
+function kalenderPanel(){
+  const today = new Date(); today.setHours(0,0,0,0);
+  const term = (S.termine||[]).map(t=>({t,d:kalDate(t.datum)})).filter(o=>o.d).sort((a,b)=>a.d-b.d);
+  const upcoming = term.filter(o=>o.d>=today).slice(0,10);
+  const wv = (S.vertrieb||[]).map(x=>({x,d:kalDate(x.wiedervorlage)})).filter(o=>o.d && o.x.phase!=="gewonnen" && o.x.phase!=="kein Interesse").sort((a,b)=>a.d-b.d);
+  const wvDue = wv.filter(o=>o.d<today);
+  const wvUp = wv.filter(o=>o.d>=today).slice(0,6);
+  let h = '<div class="panel"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h3 style="margin:0">Kalender</h3>'+(canW()?'<button class="btn ghost sm" data-act="newTermin">Termin hinzufügen</button>':'')+'</div>';
+  if(!upcoming.length) h += '<div class="empty" style="margin-top:8px">Keine kommenden Termine.'+(canW()?' Lege einen an.':'')+'</div>';
+  else { h += '<div class="tw"><table class="t"><thead><tr><th>Datum</th><th>Termin</th><th>Wer</th><th>Ort</th></tr></thead><tbody>';
+    upcoming.forEach(({t,d})=>{ h += '<tr class="click" data-termin="'+esc(t.id)+'" tabindex="0"><td>'+d.toLocaleDateString("de-DE")+'</td><td>'+esc(t.titel||"–")+'</td><td>'+esc(t.wer||"–")+'</td><td>'+esc(t.ort||"–")+'</td></tr>'; });
+    h += '</tbody></table></div>'; }
+  if(wvDue.length||wvUp.length){
+    h += '<div class="sub" style="font-weight:600;margin:14px 0 4px">Wiedervorlagen (Vertrieb)</div>';
+    h += '<div class="tw"><table class="t"><tbody>';
+    wvDue.concat(wvUp).slice(0,12).forEach(({x,d})=>{ const over=d<today; h += '<tr class="click" data-vertrieb="'+esc(x.id)+'" tabindex="0"><td style="white-space:nowrap'+(over?';color:var(--warn,#b5651d);font-weight:600':'')+'">'+(over?'⏰ ':'')+d.toLocaleDateString("de-DE")+'</td><td><b>'+esc(x.firma)+'</b></td><td>'+esc(x.zustaendig||"–")+'</td><td>'+esc(x.naechsterSchritt||x.phase||"")+'</td></tr>'; });
+    h += '</tbody></table></div>';
+  }
+  return h + '</div>';
+}
+function editTermin(id){
+  const t = id? clone(byId(S.termine,id)) : {datum: todayISO()};
+  let h = '<div class="mh"><h3>'+(id?"Termin bearbeiten":"Termin hinzufügen")+'</h3><button class="xbtn" data-close aria-label="Schließen">×</button></div><form id="fTermin" class="form">'
+    + fld("titel","Termin / Anlass",t.titel,"full",true)
+    + fld("datum","Datum",t.datum,"","","date")
+    + sel("wer","Wer",teamOpts(),t.wer,true)
+    + fld("ort","Ort",t.ort)
+    + area("notiz","Notiz",t.notiz)
+    + '</form><div class="mf">'+(id?'<span class="left" id="delWrap"><button class="btn danger sm" data-askdel>Löschen</button></span>':'')+'<button class="btn ghost" data-close>Abbrechen</button><button class="btn" id="saveTermin">Speichern</button></div>';
+  openModal(h);
+  $("#saveTermin").onclick = async ()=>{ const f=formData("#fTermin"); if(!f.titel){ toast("Bitte einen Titel angeben."); return; } Object.assign(t,f); delete t.id; const docId=id||S.db.collection("termine").doc().id; await write("termine",docId,t); closeModal(); toast("Termin gespeichert"); };
+  wireDelete(async()=>{ await remove("termine",id); closeModal(); toast("Termin gelöscht"); });
 }
 const kpi = (k,v,x,c,href,navstatus) => '<a class="kpi click" style="--sc:'+c+';cursor:pointer;text-decoration:none;color:inherit;display:block"'+(href?' href="'+href+'" data-kpi':'')+(navstatus!==undefined?' data-navstatus="'+esc(navstatus)+'"':'')+'><div class="k">'+k+'</div><div class="v">'+v+'</div><div class="x">'+x+'</div></a>';
 
@@ -1278,7 +1346,7 @@ document.addEventListener("focusout", e=>{
 // ---------- Ansicht: Kunden ----------
 const kunde = id => byId(S.kunden,id);
 function vKunden(){
-  let h = '<div class="head"><div><h2>Kunden</h2><div class="lede">Alle Kunden der ReSoilution GmbH mit Standort, Adresse und Ansprechpartner.</div></div><div class="actions">'+(canW()?'<button class="btn" data-act="newKunde">Kunde anlegen</button>':'')+'</div></div>';
+  let h = '<div class="head"><div><h2>Kunden</h2><div class="lede">Alle Kunden der ReSoilution GmbH mit Standort, Adresse und Ansprechpartner.</div></div><div class="actions">'+(canW()?'<button class="btn" data-act="newKunde">Kunde anlegen</button> ':'')+'<a class="btn ghost" href="#vertrieb">Kundenakquise und Vertrieb</a></div></div>';
   h += '<div class="toolbar"><input id="kq" type="search" placeholder="Suche Name, Ort, Ansprechpartner …" value="'+esc(S.kFilter.q||"")+'" aria-label="Kunden suchen">'
     + '<select id="kland" aria-label="Land"><option value="">Alle Länder</option>'+[...new Set(S.kunden.map(k=>k.land).filter(Boolean))].sort().map(x=>'<option '+(S.kFilter.land===x?"selected":"")+'>'+esc(x)+'</option>').join("")+'</select></div>';
   if(!S.kunden.length) return h + '<div class="panel empty"><b>Noch keine Kunden</b>'+(S.loaded.kunden?'Lege den ersten Kunden an. Danach lässt er sich den Projekten zuordnen.':'Daten werden geladen …')+'</div>';
@@ -1321,6 +1389,67 @@ function editKunde(id, prefill){
   openModal(h);
   $("#saveKunde").onclick = async ()=>{ const f=formData("#fKunde"); if(!f.name){ toast("Bitte einen Namen angeben."); return; } Object.assign(k,f); delete k.id; const docId=id||S.db.collection("kunden").doc().id; await write("kunden",docId,k); toast("Kunde gespeichert"); showKunde(docId); };
   wireDelete(async()=>{ await remove("kunden",id); closeModal(); toast("Kunde gelöscht"); });
+}
+
+// ---------- Ansicht: Kundenakquise & Vertrieb ----------
+const vtr = id => byId(S.vertrieb,id);
+function vtrDue(s){ const m=String(s||"").match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/); if(!m) return false; const d=new Date(+m[3],+m[2]-1,+m[1]); const t=new Date(); t.setHours(0,0,0,0); return d<=t; }
+function teamOpts(){ return (Array.isArray(S.team)&&S.team.length? S.team : TEAM_DEFAULT).slice(); }
+function vVertrieb(){
+  let h = '<div class="head"><div><span class="lab-tag">Kunden</span><h2>Kundenakquise &amp; Vertrieb</h2><div class="lede">Gemeinsame Akquise- und Vertriebsliste der ReSoilution GmbH. Alle sehen und bearbeiten denselben, aktuellen Stand.</div></div><div class="actions"><a class="btn ghost" href="#kunden">← Zurück zu Kunden</a>'+(canW()?' <button class="btn" data-act="newVertrieb">Eintrag hinzufügen</button>':'')+'</div></div>';
+  const all = S.vertrieb.slice();
+  const phases = VERTRIEB_PHASE.map(p=>p[0]);
+  const prios = VERTRIEB_PRIO.map(p=>p[0]);
+  const faellig = all.filter(x=>vtrDue(x.wiedervorlage) && x.phase!=="gewonnen" && x.phase!=="kein Interesse");
+  if(faellig.length) h += '<div class="infobox" style="margin-bottom:12px"><b>⏰ '+faellig.length+' Wiedervorlage'+(faellig.length>1?'n':'')+' fällig:</b> '+faellig.slice(0,6).map(x=>esc(x.firma)+(x.zustaendig?' ('+esc(x.zustaendig)+')':'')).join(" · ")+(faellig.length>6?' …':'')+'</div>';
+  const werOpts = teamOpts();
+  h += '<div class="toolbar"><input id="vq" type="search" placeholder="Suche Firma, Ansprechpartner, Status …" value="'+esc(S.vFilter.q||"")+'" aria-label="Vertrieb suchen">'
+     + '<select id="vphase" aria-label="Status"><option value="">Alle Status</option>'+phases.map(p=>'<option '+(S.vFilter.phase===p?"selected":"")+'>'+esc(p)+'</option>').join("")+'</select>'
+     + '<select id="vprio" aria-label="Priorität"><option value="">Alle Prioritäten</option>'+prios.map(p=>'<option '+(S.vFilter.prio===p?"selected":"")+'>'+esc(p)+'</option>').join("")+'</select>'
+     + '<select id="vwer" aria-label="Zuständig"><option value="">Alle Zuständigen</option>'+werOpts.map(p=>'<option '+(S.vFilter.wer===p?"selected":"")+'>'+esc(p)+'</option>').join("")+'</select></div>';
+  if(!all.length) return h + '<div class="panel empty"><b>Noch keine Einträge</b>'+(S.loaded.vertrieb?'Lege den ersten Akquise-Eintrag an oder importiere die Akquise-Liste.':'Daten werden geladen …')+'</div>';
+  const q=(S.vFilter.q||"").trim().toLowerCase();
+  const prioRank = x => { const i=prios.indexOf(x.prioritaet); return i<0?99:i; };
+  const list = all.filter(x=> (!S.vFilter.phase||x.phase===S.vFilter.phase) && (!S.vFilter.prio||x.prioritaet===S.vFilter.prio) && (!S.vFilter.wer||x.zustaendig===S.vFilter.wer) && (!q || [x.firma,x.ansprechpartner,x.branche,x.phase,x.stand,x.naechsterSchritt,x.interesse,x.email,x.notiz].join(" ").toLowerCase().includes(q)) )
+    .sort((a,b)=> prioRank(a)-prioRank(b) || (a.firma||"").localeCompare(b.firma||""));
+  if(!list.length) return h + '<div class="panel empty">Kein Eintrag passt zu den Filtern.</div>';
+  h += '<p class="sub" style="margin:0 0 8px">'+list.length+' von '+all.length+' Einträgen</p>';
+  h += '<div class="tw"><table class="t"><thead><tr><th>Firma</th><th>Ansprechpartner</th><th>Branche</th><th>Status</th><th>Gesprächsstand / nächster Schritt</th><th>Wiedervorlage</th><th>Zuständig</th><th>Priorität</th></tr></thead><tbody>';
+  list.forEach(x=>{
+    const wv = vtrDue(x.wiedervorlage) && x.phase!=="gewonnen" && x.phase!=="kein Interesse";
+    const kontakt = [x.telefon,x.email].filter(Boolean).join(" · ");
+    h += '<tr class="click" data-vertrieb="'+esc(x.id)+'" tabindex="0">'
+      + '<td><b>'+esc(x.firma||"–")+'</b>'+(x.interesse?'<span class="sub">'+esc(x.interesse)+'</span>':'')+'</td>'
+      + '<td>'+esc(x.ansprechpartner||"–")+(kontakt?'<span class="sub">'+esc(kontakt)+'</span>':'')+'</td>'
+      + '<td>'+esc(x.branche||"–")+'</td>'
+      + '<td>'+pill(x.phase||"offen",VERTRIEB_PHASE)+'</td>'
+      + '<td>'+esc(x.stand||"–")+(x.naechsterSchritt?'<span class="sub">→ '+esc(x.naechsterSchritt)+'</span>':'')+'</td>'
+      + '<td'+(wv?' style="color:var(--warn,#b5651d);font-weight:600"':'')+'>'+(wv?'⏰ ':'')+esc(x.wiedervorlage||"–")+'</td>'
+      + '<td>'+esc(x.zustaendig||"–")+'</td>'
+      + '<td>'+pill(x.prioritaet,VERTRIEB_PRIO)+'</td>'
+      + '</tr>';
+  });
+  return h + '</tbody></table></div>';
+}
+function editVertrieb(id){
+  const x = id? clone(vtr(id)) : {prioritaet:"hoch", phase:"angefragt"};
+  let h = '<div class="mh"><h3>'+(id?"Akquise-Eintrag bearbeiten":"Akquise-Eintrag anlegen")+'</h3><button class="xbtn" data-close aria-label="Schließen">×</button></div><form id="fVtr" class="form">'
+    + fld("firma","Firma",x.firma,"full",true)
+    + fld("ansprechpartner","Ansprechpartner",x.ansprechpartner) + fld("branche","Branche",x.branche)
+    + fld("telefon","Telefon",x.telefon) + fld("email","E-Mail",x.email,"","","email")
+    + area("interesse","Produktinteresse / Anwendung",x.interesse)
+    + sel("phase","Status",VERTRIEB_PHASE.map(p=>p[0]),x.phase||"angefragt")
+    + sel("zustaendig","Zuständig",teamOpts(),x.zustaendig,true)
+    + fld("letzterKontakt","Letzter Kontakt",x.letzterKontakt,"","TT.MM.JJJJ")
+    + fld("wiedervorlage","Wiedervorlage am",x.wiedervorlage,"","TT.MM.JJJJ")
+    + area("stand","Aktueller Gesprächsstand",x.stand)
+    + area("naechsterSchritt","Nächster Schritt",x.naechsterSchritt)
+    + area("notiz","Notizen",x.notiz)
+    + sel("prioritaet","Priorität",VERTRIEB_PRIO.map(p=>p[0]),x.prioritaet||"hoch")
+    + '</form><div class="mf">'+(id?'<span class="left" id="delWrap"><button class="btn danger sm" data-askdel>Eintrag löschen</button></span>':'')+'<button class="btn ghost" data-close>Abbrechen</button><button class="btn" id="saveVtr">Speichern</button></div>';
+  openModal(h);
+  $("#saveVtr").onclick = async ()=>{ const f=formData("#fVtr"); if(!f.firma){ toast("Bitte eine Firma angeben."); return; } Object.assign(x,f); delete x.id; const docId=id||S.db.collection("vertrieb").doc().id; await write("vertrieb",docId,x); closeModal(); toast("Eintrag gespeichert"); };
+  wireDelete(async()=>{ await remove("vertrieb",id); closeModal(); toast("Eintrag gelöscht"); });
 }
 
 // ---------- Ansicht: Postfach ----------
@@ -1860,7 +1989,7 @@ render = function(){ _render(); if(modalRerender){ const m=$("#modalRoot"); cons
 
 // ---------- Ereignisse ----------
 document.addEventListener("click", async e=>{
-  const t = e.target.closest("[data-act],[data-lief],[data-editlief],[data-kunde],[data-editkunde],[data-produkt],[data-editprodukt],[data-probe],[data-projekt],[data-notiz],[data-kpi],[data-ana],[data-close],[data-editset],[data-editprojekt],[data-editana],[data-editlab],[data-addnote],[data-addlit],[data-dellit],[data-pfkunde],[data-pflief],[data-openbeleg],[data-editbeleg],[data-copybeleg],[data-belegpdf],[data-setstatus],[data-send],[data-firma],[data-newbeleg],[data-editstunde],#kiRun,#kiStop,#kiSave,#kiRegelnSave");
+  const t = e.target.closest("[data-act],[data-lief],[data-editlief],[data-kunde],[data-editkunde],[data-vertrieb],[data-termin],[data-tododel],[data-todoclear],[data-produkt],[data-editprodukt],[data-probe],[data-projekt],[data-notiz],[data-kpi],[data-ana],[data-close],[data-editset],[data-editprojekt],[data-editana],[data-editlab],[data-addnote],[data-addlit],[data-dellit],[data-pfkunde],[data-pflief],[data-openbeleg],[data-editbeleg],[data-copybeleg],[data-belegpdf],[data-setstatus],[data-send],[data-firma],[data-newbeleg],[data-editstunde],#kiRun,#kiStop,#kiSave,#kiRegelnSave");
   if(e.target.id==="mbg"){ closeModal(); return; }
   if(!t) return;
   if(t.hasAttribute("data-close")){ closeModal(); return; }
@@ -1893,6 +2022,13 @@ document.addEventListener("click", async e=>{
   if(t.dataset.lief){ e.preventDefault(); return showLieferant(t.dataset.lief); }
   if(t.dataset.editkunde) return editKunde(t.dataset.editkunde);
   if(t.dataset.kunde) return showKunde(t.dataset.kunde);
+  if(act==="newVertrieb") return editVertrieb(null);
+  if(t.dataset.vertrieb) return editVertrieb(t.dataset.vertrieb);
+  if(act==="newTermin") return editTermin(null);
+  if(t.dataset.termin) return editTermin(t.dataset.termin);
+  if(act==="addTodo"){ const el=$("#todoText"); const text=(el&&el.value||"").trim(); if(!text){ toast("Bitte ein To-Do eingeben."); return; } const wer=($("#todoWer")&&$("#todoWer").value)||""; const docId=S.db.collection("todos").doc().id; await write("todos",docId,{text, wer, erledigt:false, when:new Date().toISOString(), by:S.meId||""}); if(el) el.value=""; toast("To-Do hinzugefügt"); return; }
+  if(t.dataset.tododel){ const d=byId(S.todos,t.dataset.tododel); if(d){ await remove("todos",t.dataset.tododel); toast("To-Do gelöscht"); } return; }
+  if(t.hasAttribute("data-todoclear")){ e.preventDefault(); const erl=(S.todos||[]).filter(x=>x.erledigt); for(const x of erl){ await remove("todos",x.id); } toast("Erledigte entfernt"); return; }
   if(t.dataset.editprodukt) return editProdukt(t.dataset.editprodukt);
   if(t.dataset.produkt) return showProdukt(t.dataset.produkt);
   if(act==="newAnalyse") return editAnalyse(null);
@@ -1920,14 +2056,18 @@ document.addEventListener("click", async e=>{
   }
 });
 document.addEventListener("keydown", e=>{ if(e.key==="Escape" && $("#modalRoot").innerHTML) closeModal(); if(e.key==="Enter" && e.target.matches && e.target.matches("tr.click,.chip[data-ana],a[data-lief]")) e.target.click(); if(e.key==="Enter" && e.target.id==="pfQ"){ e.preventDefault(); pfSearch(); } });
-document.addEventListener("input", e=>{ if(e.target.id==="fq"){ S.filter.q=e.target.value; render(); } if(e.target.id==="lq"){ S.filter.lq=e.target.value; render(); } if(e.target.id==="kq"){ S.kFilter.q=e.target.value; render(); } if(e.target.id==="pq"){ S.pFilter.q=e.target.value; render(); } if(e.target.id==="angq"){ S.angFilter.q=e.target.value; render(); } if(e.target.id==="rechq"){ S.rechFilter.q=e.target.value; render(); } if(e.target.id==="sq"){ S.sFilter.q=e.target.value; render(); } if(e.target.id==="pfQ"){ PF.q=e.target.value; } });
-document.addEventListener("change", e=>{
+document.addEventListener("input", e=>{ if(e.target.id==="fq"){ S.filter.q=e.target.value; render(); } if(e.target.id==="lq"){ S.filter.lq=e.target.value; render(); } if(e.target.id==="kq"){ S.kFilter.q=e.target.value; render(); } if(e.target.id==="vq"){ S.vFilter.q=e.target.value; render(); } if(e.target.id==="pq"){ S.pFilter.q=e.target.value; render(); } if(e.target.id==="angq"){ S.angFilter.q=e.target.value; render(); } if(e.target.id==="rechq"){ S.rechFilter.q=e.target.value; render(); } if(e.target.id==="sq"){ S.sFilter.q=e.target.value; render(); } if(e.target.id==="pfQ"){ PF.q=e.target.value; } });
+document.addEventListener("change", async e=>{
   const id=e.target.id;
+  if(e.target.dataset && e.target.dataset.todotoggle){ const td=byId(S.todos,e.target.dataset.todotoggle); if(td){ const d=clone(td); delete d.id; d.erledigt=e.target.checked; d.erledigtWhen=e.target.checked? new Date().toISOString() : ""; await write("todos",e.target.dataset.todotoggle,d); } return; }
   if(id==="fprojekt"){ S.filter.projekt=e.target.value; render(); }
   if(id==="fstatus"){ S.filter.status=e.target.value; render(); }
   if(id==="flabor"){ S.filter.labor=e.target.value; render(); }
   if(id==="lland"){ S.filter.lland=e.target.value; render(); }
   if(id==="kland"){ S.kFilter.land=e.target.value; render(); }
+  if(id==="vphase"){ S.vFilter.phase=e.target.value; render(); }
+  if(id==="vprio"){ S.vFilter.prio=e.target.value; render(); }
+  if(id==="vwer"){ S.vFilter.wer=e.target.value; render(); }
   if(id==="angstatus"){ S.angFilter.status=e.target.value; render(); }
   if(id==="rechstatus"){ S.rechFilter.status=e.target.value; render(); }
   if(id==="swer"){ S.sFilter.wer=e.target.value; render(); }
