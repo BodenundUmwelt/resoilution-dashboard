@@ -1439,7 +1439,7 @@ function editVertrieb(id){
     + fld("telefon","Telefon",x.telefon) + fld("email","E-Mail",x.email,"","","email")
     + area("interesse","Produktinteresse / Anwendung",x.interesse)
     + sel("phase","Status",VERTRIEB_PHASE.map(p=>p[0]),x.phase||"angefragt")
-    + sel("zustaendig","Zuständig",teamOpts(),x.zustaendig,true)
+    + sel("zustaendig","Zuständig",(x.zustaendig&&!teamOpts().includes(x.zustaendig)?teamOpts().concat([x.zustaendig]):teamOpts()),x.zustaendig,true)
     + fld("letzterKontakt","Letzter Kontakt",x.letzterKontakt,"","TT.MM.JJJJ")
     + fld("wiedervorlage","Wiedervorlage am",x.wiedervorlage,"","TT.MM.JJJJ")
     + area("stand","Aktueller Gesprächsstand",x.stand)
