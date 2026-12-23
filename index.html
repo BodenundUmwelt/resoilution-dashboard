@@ -785,14 +785,14 @@ function vProben(){
   return h + '</tbody></table></div>';
 }
 
-function nextNr(){
+function nextProbenNr(){
   const y = new Date().getFullYear(); const pre="RS-"+y+"-";
   const max = S.proben.map(p=>p.nr||"").filter(n=>n.startsWith(pre)).map(n=>parseInt(n.slice(pre.length),10)||0).reduce((a,b)=>Math.max(a,b),0);
   return pre+String(max+1).padStart(4,"0");
 }
 
 function editProbe(id, preset){
-  const p = id? clone(byId(S.proben,id)) : Object.assign({nr:nextNr(), eingang:todayISO(), status:"eingegangen", auftraege:[], ergebnisse:[], berichte:[], notizen:[]}, preset||{});
+  const p = id? clone(byId(S.proben,id)) : Object.assign({nr:nextProbenNr(), eingang:todayISO(), status:"eingegangen", auftraege:[], ergebnisse:[], berichte:[], notizen:[]}, preset||{});
   const pj = proj(p.projektId);
   let h = '<div class="mh"><h3>'+(id?"Probe bearbeiten":"Probe erfassen")+'</h3><button class="xbtn" data-close aria-label="Schließen">×</button></div><form id="fProbe" class="form">'
    + fld("nr","Probennummer",p.nr) + fld("eingang","Eingangsdatum",p.eingang,"","", "date")

@@ -126,6 +126,30 @@
     var err = new Error(msg); err.code = code; return err;
   }
 
+  // ---------- Fotos und Pruefberichte anzeigen ----------
+  // Verweise auf /_blob/<id> werden mit der eigenen Anmeldung in zeitlich begrenzte
+  // Speicher-Links umgewandelt. Dafuer ist kein geheimer Schluessel im Worker noetig.
+  var blobUrls = {};
+  function blobUrl(id){
+    var c = blobUrls[id];
+    if(!c || Date.now() - c.t > 50 * 60 * 1000){
+      c = blobUrls[id] = { t: Date.now(), p: sb.storage.from("uploads").createSignedUrl(id, 3600).then(function(r){
+        if(r.error || !r.data){ delete blobUrls[id]; return null; }
+        return r.data.signedUrl;
+      }, function(){ delete blobUrls[id]; return null; }) };
+    }
+    return c.p;
+  }
+  function resolveBlobs(){
+    document.querySelectorAll('img[src^="/_blob/"],a[href^="/_blob/"]').forEach(function(el){
+      var attr = el.tagName === "IMG" ? "src" : "href", old = el.getAttribute(attr);
+      if(el.getAttribute("data-blob") === old) return;
+      el.setAttribute("data-blob", old);
+      blobUrl(decodeURIComponent(old.slice(7))).then(function(u){ if(u && el.getAttribute(attr) === old) el.setAttribute(attr, u); });
+    });
+  }
+  if(sb) new MutationObserver(resolveBlobs).observe(document.documentElement, { childList: true, subtree: true });
+
   // ---------- Anmeldung ----------
   function style(){
     if(document.getElementById("rsAuthStyle")) return;
