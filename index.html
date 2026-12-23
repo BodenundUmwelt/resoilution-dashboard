@@ -219,7 +219,9 @@
       <a href="#angebote" data-r="angebote">Angebote <span class="cnt" id="c-angebote"></span></a>
       <a href="#rechnungen" data-r="rechnungen">Rechnungen <span class="cnt" id="c-rechnungen"></span></a>
       <a href="#stunden" data-r="stunden">Stunden <span class="cnt" id="c-stunden"></span></a>
-      <a href="#fdb" data-r="fdb">Forschungsdatenbank</a>
+      <a href="#analysen" data-r="analysen">Analysen <span class="cnt" id="c-analysen"></span></a>
+      <a href="#labore" data-r="labore">Labore <span class="cnt" id="c-labore"></span></a>
+      <a href="#auswertung" data-r="auswertung">KI-Auswertung</a>
       <a href="#ce" data-r="ce">CE-Kennzeichnung</a>
       <a href="#assistent" data-r="assistent">Assistent</a>
       <a href="#onboarding" data-r="onboarding">Onboarding</a>
@@ -395,12 +397,12 @@ async function boot(){
 }
 
 // ---------- Routing ----------
-const ROUTES = ["uebersicht","projekte","kunden","vertrieb","lieferanten","produkte","angebote","rechnungen","stunden","fdb","proben","analysen","labore","auswertung","ce","assistent","onboarding","postfach"];
-// Externe Rolle (z.B. Sven): Uebersicht, Forschungsdatenbank, CE-Kennzeichnung, Produkte, Projekte und Lieferanten (keine Stunden)
+const ROUTES = ["uebersicht","projekte","kunden","vertrieb","lieferanten","proben","produkte","angebote","rechnungen","stunden","analysen","labore","auswertung","ce","assistent","onboarding","postfach"];
+// Externe Rolle (z.B. Sven): Uebersicht, Lieferanten (mit Proben), Analysen, Labore, KI-Auswertung, CE-Kennzeichnung, Produkte, Projekte (keine Stunden)
 const isExtern = () => S.role==="extern";
-const EXTERN_OK = ["uebersicht","fdb","proben","analysen","labore","auswertung","ce","produkte","projekte","lieferanten"];
-// Welche Menuepunkte extern sieht (fdb bzw. ce buendeln ihre Unterseiten)
-const EXTERN_NAV = ["uebersicht","fdb","ce","produkte","projekte","lieferanten"];
+const EXTERN_OK = ["uebersicht","proben","analysen","labore","auswertung","ce","produkte","projekte","lieferanten"];
+// Welche Menuepunkte extern sieht (lieferanten buendelt Proben als Unterseite)
+const EXTERN_NAV = ["uebersicht","projekte","produkte","lieferanten","analysen","labore","auswertung","ce"];
 const routeAllowed = r => !isExtern() || EXTERN_OK.includes(r);
 const route = () => { const h=(location.hash||"").slice(1); const r = ROUTES.includes(h)? h : (isExtern()?"ce":"uebersicht"); return routeAllowed(r)? r : (isExtern()?"ce":"uebersicht"); };
 window.addEventListener("hashchange", ()=>{ render(); window.scrollTo(0,0); });
@@ -420,20 +422,20 @@ document.addEventListener("click", e=>{
   b.setAttribute("aria-expanded", show?"true":"false");
 });
 
-const FDB_GROUP = ["fdb","proben","analysen","labore","auswertung"];
+const LIEF_GROUP = ["lieferanten","proben"];
 function render(){
   const r = route();
-  const activeNav = FDB_GROUP.includes(r)? "fdb" : r;
+  const activeNav = LIEF_GROUP.includes(r)? "lieferanten" : r;
   document.querySelectorAll("#nav a").forEach(a=>{
     a.classList.toggle("on", a.dataset.r===activeNav);
     a.style.display = (isExtern() && !EXTERN_NAV.includes(a.dataset.r)) ? "none" : "";
   });
-  const cnt = {projekte:S.projekte.length, kunden:S.kunden.length, lieferanten:S.lieferanten.length, produkte:S.produkte.length, angebote:S.angebote.length, rechnungen:S.rechnungen.length, stunden:S.stunden.length};
+  const cnt = {projekte:S.projekte.length, kunden:S.kunden.length, lieferanten:S.lieferanten.length, produkte:S.produkte.length, angebote:S.angebote.length, rechnungen:S.rechnungen.length, stunden:S.stunden.length, analysen:S.analysen.length, labore:S.labore.length};
   for(const k in cnt){ const el=$("#c-"+k); if(el) el.textContent = cnt[k]||""; }
   const v=$("#view");
   const ae=document.activeElement; const keep = ae && ae.id && v.contains(ae) ? {id:ae.id, pos: (()=>{try{return ae.selectionStart}catch(e){return null}})()} : null;
-  const view = ({uebersicht:vUebersicht, projekte:vProjekte, proben:vProben, lieferanten:vLieferanten, analysen:vAnalysen, labore:vLabore, auswertung:vAuswertung, ce:vCe, assistent:vAssistent, kunden:vKunden, vertrieb:vVertrieb, produkte:vProdukte, angebote:vAngebote, rechnungen:vRechnungen, stunden:vStunden, fdb:vFdb, onboarding:vOnboarding, postfach:vPostfach}[r])();
-  v.innerHTML = banner() + (FDB_GROUP.includes(r)? fdbSubnav(r) : "") + view;
+  const view = ({uebersicht:vUebersicht, projekte:vProjekte, proben:vProben, lieferanten:vLieferanten, analysen:vAnalysen, labore:vLabore, auswertung:vAuswertung, ce:vCe, assistent:vAssistent, kunden:vKunden, vertrieb:vVertrieb, produkte:vProdukte, angebote:vAngebote, rechnungen:vRechnungen, stunden:vStunden, onboarding:vOnboarding, postfach:vPostfach}[r])();
+  v.innerHTML = banner() + (LIEF_GROUP.includes(r)? liefSubnav(r) : "") + view;
   const up=document.getElementById("upWrap"); if(up) up.hidden = (r!=="uebersicht");
   if(keep){ const el=document.getElementById(keep.id); if(el){ el.focus(); if(keep.pos!=null) try{el.setSelectionRange(keep.pos,keep.pos)}catch(e){} } }
 }
@@ -561,7 +563,7 @@ function vOnboarding(){
       <h3>Mischungen und Literatur</h3>
       <div class="ob-tasks">
         ${task('m1','Die Mischungsreihen aus dem <a href="'+A+'T7omcHMbnEfGsZnh6MVWKc" target="_blank" rel="noopener">Untersuchungsprogramm</a> ansetzen: 5 %, 10 % und weiter','Das sind die Mischungen aus Schritt 3 der Wasserkapazitäts-Forschung: Diatomit und Zeolith zu 5, 10 und 15 Prozent.')}
-        ${task('m2','Die Ergebnisse laufend in der <a href="#fdb">Forschungsdatenbank</a> dokumentieren')}
+        ${task('m2','Die Ergebnisse laufend bei den <a href="#proben">Proben</a> dokumentieren')}
         ${task('m3','Die Literaturrecherche zu Wasserkapazität und Bodenhilfsstoffen aufbauen')}
       </div>
     </div>
@@ -705,7 +707,7 @@ function showProjekt(id){
     const cost = (s.analysen||[]).reduce((sum,c)=>{ const a=ana(c); return a&&a.preis!=null&&a.preis!==""? sum+Number(a.preis) : sum; },0);
     const open = (s.analysen||[]).filter(c=>{ const a=ana(c); return !a||a.preis==null||a.preis===""; });
     const nP = proben.filter(x=>x.setId===s.id).length;
-    h += '<div class="set" style="--sc:var(--'+SET_COLORS[i%4]+')"><div class="sh"><h4>'+esc(s.name)+'</h4><span class="sub">'+nP+' Proben · '+eur(cost)+' je Probe'+(open.length?' + '+open.length+' Preise offen':'')+'</span></div><dl><dt>Forschungsfrage</dt><dd>'+esc(s.frage||"–")+'</dd><dt>Erwartung</dt><dd>'+esc(s.erwartung||"–")+'</dd><dt>Analysen</dt><dd>'+(s.analysen||[]).map(c=>'<span class="chip" data-ana="'+esc(c)+'" tabindex="0">'+esc(c)+'</span>').join("")+'</dd></dl>'+(canW()?'<button class="btn ghost sm" data-editset="'+esc(s.id)+'" data-pid="'+esc(p.id)+'">Set bearbeiten</button>':'')+'</div>';
+    h += '<div class="set" style="--sc:var(--'+SET_COLORS[i%4]+');cursor:pointer" data-openset="'+esc(s.id)+'" data-pid="'+esc(p.id)+'"><div class="sh"><h4>'+esc(s.name)+'</h4><span class="sub">'+nP+' Proben · '+eur(cost)+' je Probe'+(open.length?' + '+open.length+' Preise offen':'')+'</span></div><dl><dt>Forschungsfrage</dt><dd>'+esc(s.frage||"–")+'</dd><dt>Erwartung</dt><dd>'+esc(s.erwartung||"–")+'</dd><dt>Analysen</dt><dd>'+(s.analysen||[]).map(c=>'<span class="chip" data-ana="'+esc(c)+'" tabindex="0">'+esc(c)+'</span>').join("")+'</dd></dl><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" data-openset="'+esc(s.id)+'" data-pid="'+esc(p.id)+'">Öffnen</button>'+(canW()?'<button class="btn ghost sm" data-editset="'+esc(s.id)+'" data-pid="'+esc(p.id)+'">Set bearbeiten</button>':'')+'</div></div>';
   });
   if(!(p.sets||[]).length) h += '<div class="empty">Noch keine Analysesets.</div>';
   h += '</div>';
@@ -756,6 +758,94 @@ function editSet(pid, setId){
     const id=p.id; delete p.id; await write("projekte", id, p); toast("Set gespeichert"); showProjekt(id);
   };
   wireDelete(async()=>{ if(S.proben.some(x=>x.setId===setId)){ toast("Dem Set sind noch Proben zugeordnet."); return; } p.sets=p.sets.filter(x=>x.id!==setId); const id=p.id; delete p.id; await write("projekte",id,p); toast("Set gelöscht"); showProjekt(id); });
+}
+
+function trackUrl(dienst,nummer){
+  if(!nummer) return "";
+  const n=encodeURIComponent(nummer);
+  switch((dienst||"").toLowerCase()){
+    case "dhl": case "deutsche post": return "https://www.dhl.de/de/privatkunden/pakete-empfangen/verfolgen.html?piececode="+n;
+    case "dpd": return "https://tracking.dpd.de/status/de_DE/parcel/"+n;
+    case "ups": return "https://www.ups.com/track?loc=de_DE&tracknum="+n;
+    case "gls": return "https://gls-group.com/DE/de/paketverfolgung?match="+n;
+    case "hermes": return "https://www.myhermes.de/empfangen/sendungsverfolgung/#"+n;
+    default: return "";
+  }
+}
+function showSet(pid, setId){
+  const p = proj(pid); if(!p){ closeModal(); return; }
+  const s = setOf(p, setId); if(!s){ closeModal(); return; }
+  const proben = S.proben.filter(x=>x.projektId===pid && x.setId===setId).sort((a,b)=>(a.nr||"").localeCompare(b.nr||""));
+  const isImg = n => { n=(n||"").toLowerCase(); return [".png",".jpg",".jpeg",".gif",".webp",".bmp",".svg"].some(e=>n.endsWith(e)); };
+  const labsOf = x => [...new Set((x.auftraege||[]).map(a=>{const l=lab(a.labor); return l?(l.kurz||l.name):"";}).filter(Boolean))].join(", ");
+  const fileRow = (f,idx,key) => '<div class="note" style="display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap"><span>'+(isImg(f.name)?"🖼️ ":"📄 ")+'<a href="/_blob/'+esc(f.assetId)+'" target="_blank" rel="noopener" style="color:var(--accent)">'+esc(f.name)+'</a> <span class="sub">'+(f.who?esc(nameOf(f.who))+' · ':'')+fmtDT(f.when)+'</span></span>'+(canW()?'<button class="btn ghost sm" data-setdel="'+key+':'+idx+'">entfernen</button>':'')+'</div>';
+  const fileList = (arr,key,emptyTxt) => arr.length ? '<div class="notes">'+arr.map((f,i)=>fileRow(f,i,key)).join("")+'</div>' : '<div class="sub" style="margin-bottom:6px">'+emptyTxt+'</div>';
+  const uploadBox = (id,accept,hint) => (S.assets && canW()) ? '<div id="'+id+'" class="fotoDrop"><div class="fotoActions"><label class="linklike">Datei auswählen<input id="'+id+'-file" type="file" accept="'+accept+'" multiple hidden></label></div><div class="sub">'+hint+'</div></div>' : '';
+
+  let h = '<div class="mh"><div><span class="mono" style="color:var(--muted)">'+esc(p.nr||"")+' · '+esc(p.kurz||p.titel)+'</span><h3>'+esc(s.name)+'</h3></div><button class="xbtn" data-close aria-label="Schließen">×</button></div>';
+  const desc = p.forschungsfragen||p.erwartung||s.frage;
+  if(desc) h += '<p class="sub" style="margin-top:-4px;white-space:pre-wrap">'+esc(desc)+'</p>';
+  if((s.analysen||[]).length) h += '<div style="margin:6px 0 2px">'+(s.analysen||[]).map(c=>'<span class="chip">'+esc(c)+'</span>').join("")+'</div>';
+
+  h += sectionH("Proben in diesem Set ("+proben.length+")");
+  if(proben.length){
+    const groups={}, order=[];
+    proben.forEach(x=>{ const k=liefName(x)||"Ohne Lieferant"; if(!groups[k]){ groups[k]=[]; order.push(k); } groups[k].push(x); });
+    h += '<div class="tw"><table class="t"><thead><tr><th>Probe</th><th>Untersuchungen</th><th>Eingang</th><th>Labor</th><th>Status</th></tr></thead><tbody>';
+    order.forEach(k=>{
+      h += '<tr><td colspan="5" style="font-weight:600;color:var(--accent);padding-top:12px;border-bottom:1px solid var(--line)">📍 '+esc(k)+'</td></tr>';
+      groups[k].forEach(x=>{ h += '<tr class="click" data-probe="'+esc(x.id)+'" tabindex="0"><td class="mono">'+esc(x.nr)+'<span class="sub" style="font-family:var(--f-body)">'+esc(x.bezeichnung)+(x.variante?' · '+esc(x.variante):'')+'</span></td><td>'+((s.analysen||[]).map(c=>'<span class="chip">'+esc(c)+'</span>').join("")||'–')+'</td><td>'+fmtD(x.eingang)+'</td><td>'+(labsOf(x)||'–')+'</td><td>'+pill(x.status,PROBEN_STATUS)+'</td></tr>'; });
+    });
+    h += '</tbody></table></div><p class="sub" style="margin-top:6px">Probe anklicken für Ergebnisse und Prüfberichte.</p>';
+  } else h += '<div class="sub">Diesem Set sind noch keine Proben zugeordnet.</div>';
+
+  h += sectionH("Ergebnisse — Forschungsstand (Übersicht)");
+  const fs=(s.forschungsstand||[]); const fsSorted=fs.slice().sort((a,b)=>(b.when||"").localeCompare(a.when||""));
+  if(fsSorted.length && isImg(fsSorted[0].name)) h += '<a href="/_blob/'+esc(fsSorted[0].assetId)+'" target="_blank" rel="noopener"><img src="/_blob/'+esc(fsSorted[0].assetId)+'" alt="Forschungsstand" style="max-width:100%;border:1px solid var(--line);border-radius:10px;margin-bottom:10px;display:block"></a>';
+  h += fs.length ? '<div class="notes">'+fsSorted.map(f=>fileRow(f, fs.indexOf(f), "forschungsstand")).join("")+'</div>' : '<div class="sub" style="margin-bottom:6px">Noch keine Übersicht. Lade die Excel-Tabelle oder einen Export (PDF/Bild) als aktuellen Forschungsstand hoch.</div>';
+  h += uploadBox("fs-drop",".xlsx,.xls,.csv,application/pdf,image/*","Excel, PDF oder Bild hierher ziehen oder auswählen. Neueste oben.");
+
+  h += sectionH("Bericht");
+  h += fileList(s.bericht||[],"bericht","Noch kein Bericht hochgeladen.");
+  h += uploadBox("ber-drop","application/pdf,image/*,.docx","Bericht als PDF hierher ziehen oder auswählen.");
+
+  h += sectionH("Laborrechnungen");
+  h += fileList(s.laborrechnungen||[],"laborrechnungen","Noch keine Laborrechnungen.");
+  h += uploadBox("lr-drop","application/pdf,image/*,.xlsx,.xls","Laborrechnung als PDF oder Bild hierher ziehen oder auswählen.");
+
+  h += sectionH("Probenversandrechnungen");
+  h += fileList(s.versandrechnungen||[],"versandrechnungen","Noch keine Versandrechnungen.");
+  h += uploadBox("vr-drop","application/pdf,image/*,.xlsx,.xls","Versandrechnung / DHL-Beleg als PDF oder Bild hierher ziehen oder auswählen.");
+
+  h += sectionH("Sendungsverfolgung");
+  const sv=s.sendungen||[];
+  if(sv.length){ h += '<div class="notes">'+sv.map((it,i)=>{ const link=it.link||trackUrl(it.dienst,it.nummer); const label=esc((it.dienst||"Sendung")+(it.nummer?" · "+it.nummer:"")); return '<div class="note" style="display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap"><span>'+(link?'<a href="'+esc(link)+'" target="_blank" rel="noopener" style="color:var(--accent)">'+label+'</a>':label)+' <span class="sub">'+(it.who?esc(nameOf(it.who))+' · ':'')+fmtDT(it.when)+'</span></span>'+(canW()?'<button class="btn ghost sm" data-svdel="'+i+'">entfernen</button>':'')+'</div>'; }).join("")+'</div>'; }
+  else h += '<div class="sub" style="margin-bottom:6px">Noch keine Sendungen verfolgt.</div>';
+  if(canW()) h += '<div class="inline auf"><div class="f"><label for="sv-dienst">Dienst</label><select id="sv-dienst">'+["DHL","DPD","UPS","GLS","Hermes","Deutsche Post","Andere"].map(x=>'<option>'+x+'</option>').join("")+'</select></div><div class="f"><label for="sv-nr">Sendungsnummer</label><input id="sv-nr" placeholder="Tracking-Nr."></div><div class="f"><label for="sv-link">Link (optional)</label><input id="sv-link" placeholder="falls eigener Link"></div><button class="btn sm" id="sv-add">Hinzufügen</button></div>';
+
+  h += '<div class="mf">'+(canW()?'<button class="btn ghost" data-editset="'+esc(setId)+'" data-pid="'+esc(pid)+'">Set bearbeiten</button>':'')+'<button class="btn" data-close>Schließen</button></div>';
+  openModal(h, ()=>showSet(pid,setId));
+
+  const saveSet = async (mut,msg)=>{ const d=clone(proj(pid)); if(!d) return; const st=(d.sets||[]).find(x=>x.id===setId); if(!st) return; mut(st); const id=d.id; delete d.id; await write("projekte",id,d); if(msg) toast(msg); };
+  const q = sel => document.querySelector("#modalRoot "+sel);
+  const uploadTo = async (files,key)=>{
+    const arr=[...files].filter(Boolean); if(!arr.length) return;
+    let ok=0;
+    for(const file of arr){ try{ const r=await S.assets.upload(file); await saveSet(st=>{ st[key]=st[key]||[]; st[key].push({assetId:r.id,name:file.name,when:new Date().toISOString(),who:S.meId||""}); }); ok++; } catch(e){ const m={too_large:"Die Datei ist zu groß (max. 20 MB).",unsupported_type:"Dieser Dateityp wird nicht unterstützt.",quota_or_state:"Der Speicher ist voll.",rate_limited:"Zu viele Uploads, bitte kurz warten."}; toast(m[e&&e.code]||"Upload fehlgeschlagen."); } }
+    if(ok){ toast(ok===1?"Datei gespeichert":ok+" Dateien gespeichert"); showSet(pid,setId); }
+  };
+  const wireDrop = (id,key)=>{
+    const inp=q("#"+id+"-file"); if(inp) inp.onchange = e=>uploadTo(e.target.files,key);
+    const drop=q("#"+id);
+    if(drop){ ["dragenter","dragover"].forEach(ev=>drop.addEventListener(ev,e=>{ e.preventDefault(); drop.classList.add("drag"); })); drop.addEventListener("dragleave",e=>{ if(!drop.contains(e.relatedTarget)) drop.classList.remove("drag"); }); drop.addEventListener("drop",e=>{ e.preventDefault(); drop.classList.remove("drag"); if(e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files.length) uploadTo(e.dataTransfer.files,key); }); }
+  };
+  wireDrop("fs-drop","forschungsstand");
+  wireDrop("ber-drop","bericht");
+  wireDrop("lr-drop","laborrechnungen");
+  wireDrop("vr-drop","versandrechnungen");
+  document.querySelectorAll("#modalRoot [data-setdel]").forEach(el=>el.onclick=()=>{ const parts=el.dataset.setdel.split(":"); const key=parts[0], i=+parts[1]; saveSet(st=>{ (st[key]||[]).splice(i,1); },"Entfernt").then(()=>showSet(pid,setId)); });
+  if(q("#sv-add")) q("#sv-add").onclick = ()=>{ const nr=q("#sv-nr").value.trim(); const dienst=q("#sv-dienst").value; const link=q("#sv-link").value.trim(); if(!nr && !link){ toast("Bitte eine Sendungsnummer oder einen Link angeben."); return; } saveSet(st=>{ st.sendungen=st.sendungen||[]; st.sendungen.push({dienst, nummer:nr, link, when:new Date().toISOString(), who:S.meId||""}); },"Sendung hinzugefügt").then(()=>showSet(pid,setId)); };
+  document.querySelectorAll("#modalRoot [data-svdel]").forEach(el=>el.onclick=()=>{ saveSet(st=>{ (st.sendungen||[]).splice(+el.dataset.svdel,1); },"Sendung entfernt").then(()=>showSet(pid,setId)); });
 }
 
 // ---------- Ansicht: Proben ----------
@@ -1226,21 +1316,10 @@ function editNotiz(id){
   wireDelete(async()=>{ await remove("notizen",id); closeModal(); toast("Notiz gelöscht"); });
 }
 
-// ---------- Ansicht: Forschungsdatenbank (Reiter) ----------
-function fdbSubnav(r){
-  const items = [["fdb","Übersicht"],["proben","Proben"],["analysen","Analysen"],["labore","Labore"],["auswertung","KI-Auswertung"]];
+// ---------- Subnav: Lieferanten / Proben ----------
+function liefSubnav(r){
+  const items = [["lieferanten","Lieferanten"],["proben","Proben"]];
   return '<div class="subnav">'+items.map(it=>'<a href="#'+it[0]+'" class="subtab'+(r===it[0]?" on":"")+'">'+it[1]+'</a>').join("")+'</div>';
-}
-function vFdb(){
-  const cards = [
-    ["#proben","Proben",S.proben.length,"Alle Proben mit Herkunft, Laboraufträgen und Ergebnissen","var(--s3)"],
-    ["#analysen","Analysen",S.analysen.length,"Analysenkatalog mit Methode, Norm, Labor und Preis","var(--s1)"],
-    ["#labore","Labore",S.labore.length,"Eigenlabor und Fremdlabore mit Kontakt","var(--s2)"],
-    ["#auswertung","KI-Auswertung",S.auswertungen.length,"Ergebnisse eines Sets mit Claude auswerten","var(--s4)"]
-  ];
-  let h = '<div class="head"><div><h2>Forschungsdatenbank</h2><div class="lede">Die Forschung der ReSoilution GmbH an einem Ort: Proben, Analysen, Labore und die Auswertung der Ergebnisse.</div></div></div>';
-  h += '<div class="proj">'+cards.map(c=>'<a class="pcard" style="--sc:'+c[4]+';text-decoration:none;color:inherit;display:block" href="'+c[0]+'"><span class="mono" style="color:var(--muted)">'+c[2]+'</span><h3>'+esc(c[1])+'</h3><p>'+esc(c[3])+'</p></a>').join("")+'</div>';
-  return h;
 }
 
 // ---------- Ansicht: CE-Kennzeichnung ----------
@@ -2042,7 +2121,7 @@ render = function(){ _render(); if(modalRerender){ const m=$("#modalRoot"); cons
 
 // ---------- Ereignisse ----------
 document.addEventListener("click", async e=>{
-  const t = e.target.closest("[data-act],[data-lief],[data-editlief],[data-kunde],[data-editkunde],[data-vertrieb],[data-termin],[data-todoedit],[data-tododel],[data-todoclear],[data-produkt],[data-editprodukt],[data-probe],[data-projekt],[data-notiz],[data-kpi],[data-ana],[data-close],[data-editset],[data-editprojekt],[data-editana],[data-editlab],[data-addnote],[data-addlit],[data-dellit],[data-pfkunde],[data-pflief],[data-openbeleg],[data-editbeleg],[data-copybeleg],[data-belegpdf],[data-setstatus],[data-send],[data-firma],[data-newbeleg],[data-editstunde],#kiRun,#kiStop,#kiSave,#kiRegelnSave");
+  const t = e.target.closest("[data-act],[data-lief],[data-editlief],[data-kunde],[data-editkunde],[data-vertrieb],[data-termin],[data-todoedit],[data-tododel],[data-todoclear],[data-produkt],[data-editprodukt],[data-probe],[data-projekt],[data-notiz],[data-kpi],[data-ana],[data-close],[data-openset],[data-editset],[data-editprojekt],[data-editana],[data-editlab],[data-addnote],[data-addlit],[data-dellit],[data-pfkunde],[data-pflief],[data-openbeleg],[data-editbeleg],[data-copybeleg],[data-belegpdf],[data-setstatus],[data-send],[data-firma],[data-newbeleg],[data-editstunde],#kiRun,#kiStop,#kiSave,#kiRegelnSave");
   if(e.target.id==="mbg"){ closeModal(); return; }
   if(!t) return;
   if(t.hasAttribute("data-close")){ closeModal(); return; }
@@ -2092,6 +2171,7 @@ document.addEventListener("click", async e=>{
   if(t.dataset.projekt) return showProjekt(t.dataset.projekt);
   if(t.dataset.notiz) return editNotiz(t.dataset.notiz);
   if(t.dataset.ana) return showAnalyse(t.dataset.ana);
+  if(t.dataset.openset!==undefined) return showSet(t.dataset.pid, t.dataset.openset);
   if(t.dataset.editset!==undefined) return editSet(t.dataset.pid, t.dataset.editset);
   if(t.dataset.editprojekt) return editProjekt(t.dataset.editprojekt);
   if(t.dataset.editana) return editAnalyse(t.dataset.editana);
