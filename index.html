@@ -139,6 +139,20 @@
   .f input,.f select,.f textarea,.addnote textarea,.inline input,.inline select{background:var(--surface-2);border:1px solid var(--line-strong);border-radius:10px;padding:11px 13px;width:100%;min-height:44px}
   .f textarea{min-height:80px;resize:vertical}
   .f small{color:var(--muted);font-size:.76rem}
+  .msel{position:relative}
+  .msel-btn{width:100%;min-height:44px;background:var(--surface-2);border:1px solid var(--line-strong);border-radius:10px;padding:8px 13px;display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer;color:var(--fg);text-align:left;font:inherit}
+  .msel-btn:hover{border-color:var(--accent)}
+  .msel-val{display:flex;flex-wrap:wrap;align-items:center;gap:2px;min-width:0}
+  .msel-caret{color:var(--muted);flex:none}
+  .msel-ph{color:var(--muted)}
+  .msel-pop{position:absolute;z-index:60;left:0;right:0;top:calc(100% + 4px);background:var(--surface);border:1px solid var(--line-strong);border-radius:10px;box-shadow:0 14px 40px rgba(0,0,0,.5);max-height:320px;overflow-y:auto;padding:6px}
+  .msel-opt{display:flex;align-items:center;gap:9px;padding:9px 10px;border-radius:8px;cursor:pointer;font-size:.95rem;outline:none}
+  .msel-opt:hover,.msel-opt:focus{background:var(--surface-2)}
+  .msel-opt.sel{background:var(--surface-2)}
+  .msel-opt code{font-family:var(--f-mono);color:var(--accent);font-weight:600;min-width:48px;flex:none}
+  .msel-opt .nm{color:var(--fg)}
+  .msel-box{flex:none;width:18px;height:18px;border:2px solid var(--line-strong);border-radius:5px;display:inline-flex;align-items:center;justify-content:center;color:var(--accent-ink);font-size:.8rem;font-weight:700}
+  .msel-opt.sel .msel-box{background:var(--accent);border-color:var(--accent)}
   .checks{display:flex;flex-wrap:wrap;gap:6px}
   .checks label{display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border:1px solid var(--line-strong);border-radius:6px;font-family:var(--f-mono);font-size:.76rem;text-transform:none;letter-spacing:0;color:var(--fg);cursor:pointer}
   .checks input{width:auto}
@@ -748,12 +762,13 @@ function editSet(pid, setId){
   let h = '<div class="mh"><h3>'+(setId?"Analyseset bearbeiten":"Analyseset hinzufügen")+'</h3><button class="xbtn" data-close aria-label="Schließen">×</button></div><form id="fSet" class="form">'
     + fld("name","Bezeichnung (z.B. Step 3 — Behandlungsvarianten)",s.name,"full",true)
     + area("frage","Forschungsfrage dieses Sets",s.frage) + area("erwartung","Was wir von den Ergebnissen erwarten",s.erwartung)
-    + '<div class="f full"><label>Analysen</label><div class="checks">'+codes.map(a=>'<label><input type="checkbox" name="an" value="'+esc(a.code)+'" '+((s.analysen||[]).includes(a.code)?"checked":"")+'>'+esc(a.code)+'</label>').join("")+'</div></div>'
+    + '<div class="f full"><label>Analysen dieses Sets</label>'+mselAna(s.analysen||[])+'<small>Anklicken öffnet die Liste. Diese Untersuchungen werden bei neuen Proben des Sets vorgeschlagen.</small></div>'
     + '</form><div class="mf">'+(setId?'<span class="left" id="delWrap"><button class="btn danger sm" data-askdel>Set löschen</button></span>':'')+'<button class="btn ghost" data-close>Abbrechen</button><button class="btn" id="saveSet">Speichern</button></div>';
   openModal(h);
+  wireMsel();
   $("#saveSet").onclick = async ()=>{
     const f = formData("#fSet"); if(!f.name){ toast("Bitte eine Bezeichnung angeben."); return; }
-    s.name=f.name; s.frage=f.frage; s.erwartung=f.erwartung; s.analysen=[...document.querySelectorAll('#fSet input[name=an]:checked')].map(x=>x.value);
+    s.name=f.name; s.frage=f.frage; s.erwartung=f.erwartung; s.analysen=[...document.querySelectorAll('#modalRoot .anaChk:checked')].map(x=>x.value);
     if(!setId) p.sets.push(s);
     const id=p.id; delete p.id; await write("projekte", id, p); toast("Set gespeichert"); showProjekt(id);
   };
@@ -778,7 +793,7 @@ function showSet(pid, setId){
   const proben = S.proben.filter(x=>x.projektId===pid && x.setId===setId).sort((a,b)=>(a.nr||"").localeCompare(b.nr||""));
   const isImg = n => { n=(n||"").toLowerCase(); return [".png",".jpg",".jpeg",".gif",".webp",".bmp",".svg"].some(e=>n.endsWith(e)); };
   const labsOf = x => [...new Set((x.auftraege||[]).map(a=>{const l=lab(a.labor); return l?(l.kurz||l.name):"";}).filter(Boolean))].join(", ");
-  const anaChip = c => { const a=ana(c); const tt=a? (a.name||c)+(a.wozu? " — "+a.wozu : "") : c; return '<span class="chip" title="'+esc(tt)+'" style="cursor:help">'+esc(c)+'</span>'; };
+  const anaChip = c => { const a=ana(c); const tt=a? (a.name||c)+(a.wozu? " — "+a.wozu : "") : c; return '<span class="chip" title="'+esc(tt)+'" style="cursor:default">'+esc(c)+'</span>'; };
   const anaOf = x => (Array.isArray(x.analysen)&&x.analysen.length) ? x.analysen : [...new Set([].concat(...(x.auftraege||[]).map(a=>a.analysen||[])))];
   const fileRow = (f,idx,key) => '<div class="note" style="display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap"><span>'+(isImg(f.name)?"🖼️ ":"📄 ")+'<a href="/_blob/'+esc(f.assetId)+'" target="_blank" rel="noopener" style="color:var(--accent)">'+esc(f.name)+'</a> <span class="sub">'+(f.who?esc(nameOf(f.who))+' · ':'')+fmtDT(f.when)+'</span></span>'+(canW()?'<button class="btn ghost sm" data-setdel="'+key+':'+idx+'">entfernen</button>':'')+'</div>';
   const fileList = (arr,key,emptyTxt) => arr.length ? '<div class="notes">'+arr.map((f,i)=>fileRow(f,i,key)).join("")+'</div>' : '<div class="sub" style="margin-bottom:6px">'+emptyTxt+'</div>';
@@ -897,7 +912,7 @@ function editProbe(id, preset, back){
    + fld("bezeichnung","Bezeichnung der Probe",p.bezeichnung,"full",true)
    + '<div class="f"><label for="i-projektId">Projekt</label><select id="i-projektId" name="projektId"><option value="">— wählen —</option>'+S.projekte.map(x=>'<option value="'+esc(x.id)+'" '+(p.projektId===x.id?"selected":"")+'>'+esc(x.nr+" · "+(x.kurz||x.titel))+'</option>').join("")+'</select></div>'
    + '<div class="f"><label for="i-setId">Analyseset</label><select id="i-setId" name="setId">'+setOptions(pj,p.setId)+'</select></div>'
-   + '<div class="f full"><label>Durchgeführte Untersuchungen an dieser Probe</label><div class="checks" id="anaPick">'+S.analysen.slice().sort((x,y)=>x.code.localeCompare(y.code)).map(a=>'<label title="'+esc((a.name||"")+(a.wozu? " — "+a.wozu:""))+'"><input type="checkbox" class="anaChk" value="'+esc(a.code)+'" '+(defAna.includes(a.code)?"checked":"")+'> '+esc(a.code)+(a.name?' <span class="sub">'+esc(a.name)+'</span>':'')+'</label>').join("")+'</div><small>Aus dem Analyseset vorbelegt. Hier anpassen, was an dieser Probe wirklich gemacht wurde — das steht dann in der Set-Übersicht in der Spalte „Untersuchungen“.</small></div>'
+   + '<div class="f full"><label>Durchgeführte Untersuchungen an dieser Probe</label>'+mselAna(defAna)+'<small>Aus dem Analyseset vorbelegt. Hier anpassen, was an dieser Probe wirklich gemacht wurde — das steht dann in der Set-Übersicht in der Spalte „Untersuchungen“.</small></div>'
    + fld("variante","Variante / Dosierung",p.variante,"","z.B. + Diatomit 10 %, Wiederholung B")
    + fld("lagerort","Lagerort",p.lagerort,"","z.B. Regal 2, Kühlraum")
    + sel("status","Status",PROBEN_STATUS.map(x=>x[0]),p.status)
@@ -906,6 +921,7 @@ function editProbe(id, preset, back){
    + (id? "" : area("notiz","Notiz zum Eingang","",""))
    + '</form><div class="mf">'+(id?'<span class="left" id="delWrap"><button class="btn danger sm" data-askdel>Probe löschen</button></span>':'')+'<button class="btn ghost" data-close>Abbrechen</button><button class="btn" id="saveProbe">'+(id?"Speichern":"Erfassen")+'</button></div>';
   openModal(h);
+  wireMsel();
   $("#i-projektId").onchange = e => { $("#i-setId").innerHTML = setOptions(proj(e.target.value), ""); };
   $("#saveProbe").onclick = async ()=>{
     const f = formData("#fProbe");
@@ -966,33 +982,31 @@ function showProbe(id, back){
       + '<button class="btn sm" id="addAuf">Hinzufügen</button></div>';
   }
 
-  // Ergebnisse
+  // Ergebnisse (je durchgeführte Untersuchung: Status + Prüfbericht)
   h += sectionH("Ergebnisse");
-  const erg = p.ergebnisse||[];
-  if(erg.length){ const ref = controlMeans(p);
-    h += '<div class="tw"><table class="t"><thead><tr><th>Analyse</th><th>Parameter</th><th class="num">Wert</th><th>Einheit</th><th>Sollbereich</th><th>Vergleich Kontrolle</th><th>Labor</th><th>Datum</th><th></th></tr></thead><tbody>';
-    erg.forEach((e,i)=>{ const l=lab(e.labor); const ev=evalSoll(e); const k=ekey(e); const r=ref[k];
-      h += '<tr><td><span class="chip" data-ana="'+esc(e.code)+'" tabindex="0">'+esc(e.code)+'</span></td><td>'+esc(e.parameter||"–")+'</td><td class="num">'+esc(e.wert)+'</td><td>'+esc(e.einheit||"")+'</td><td>'+ev.html+'</td><td>'+deltaHtml(e.wert,r)+'</td><td>'+esc(l?l.kurz||l.name:"–")+'</td><td>'+fmtD(e.datum)+'</td><td>'+(canW()?'<button class="btn ghost sm" data-delerg="'+i+'">entfernen</button>':'')+'</td></tr>'; });
-    h += '</tbody></table></div>'; }
-  else h += '<div class="sub" style="margin-bottom:6px">Noch keine Ergebnisse eingetragen.</div>';
-  if(canW()){
-    const codes = (s&&s.analysen&&s.analysen.length)? s.analysen : S.analysen.map(a=>a.code);
-    h += '<div class="inline"><div class="f"><label for="ne-code">Analyse</label><select id="ne-code">'+codes.map(c=>'<option>'+esc(c)+'</option>').join("")+'</select></div>'
-      + '<div class="f"><label for="ne-par">Parameter</label><input id="ne-par" placeholder="z.B. P₂O₅, Pb"></div>'
-      + '<div class="f"><label for="ne-wert">Wert</label><input id="ne-wert" inputmode="decimal" placeholder="z.B. 12,4"></div>'
-      + '<div class="f"><label for="ne-einh">Einheit</label><input id="ne-einh" placeholder="z.B. Vol.-%"></div>'
-      + '<div class="f"><label for="ne-lab">Labor</label><select id="ne-lab">'+S.labore.map(l=>'<option value="'+esc(l.id)+'">'+esc(l.kurz||l.name)+'</option>').join("")+'</select></div>'
-      + '<div class="f"><label for="ne-dat">Datum</label><input id="ne-dat" type="date" value="'+todayISO()+'"></div>'
-      + '<button class="btn sm" id="addErg">Eintragen</button></div>';
-  }
-
-  // Prüfberichte
-  h += sectionH("Prüfberichte");
+  h += '<p class="sub" style="margin:-2px 0 8px">Zu jeder durchgeführten Untersuchung: ob das Ergebnis da ist, und der Prüfbericht als PDF.</p>';
+  const anaP = (Array.isArray(p.analysen)&&p.analysen.length) ? p.analysen : [...new Set([].concat(...(p.auftraege||[]).map(a=>a.analysen||[])))];
   const ber = p.berichte||[];
-  if(ber.length) h += '<div class="notes">'+ber.map((b,i)=>{ const l=lab(b.labor); return '<div class="note" style="display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap"><span><a href="/_blob/'+esc(b.assetId)+'" target="_blank" rel="noopener" style="color:var(--accent)">'+esc(b.name)+'</a><span class="sub">'+esc(l?l.name:"")+(b.berichtNr?' · Nr. '+esc(b.berichtNr):'')+' · '+fmtD(b.datum)+'</span></span></div>'; }).join("")+'</div>';
-  else h += '<div class="sub" style="margin-bottom:6px">Noch kein Prüfbericht hinterlegt.</div>';
-  if(S.assets && canW()) h += '<div class="inline auf"><div class="f"><label for="nb-file">PDF / Bild</label><input id="nb-file" type="file" accept="application/pdf,image/*"></div><div class="f"><label for="nb-lab">Labor</label><select id="nb-lab">'+S.labore.map(l=>'<option value="'+esc(l.id)+'">'+esc(l.name)+'</option>').join("")+'</select></div><div class="f"><label for="nb-nr">Berichtsnummer</label><input id="nb-nr"></div><div class="f"><label for="nb-dat">Datum</label><input id="nb-dat" type="date" value="'+todayISO()+'"></div><button class="btn sm" id="addBer">Hochladen</button></div>';
-  else if(canW()) h += '<div class="sub">Prüfberichte hochladen können Personen mit der Freigabe „Editor“.</div>';
+  const isImgB = n => { n=(n||"").toLowerCase(); return [".png",".jpg",".jpeg",".gif",".webp",".bmp",".svg"].some(e=>n.endsWith(e)); };
+  const repRow = o => '<div style="display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap;margin-top:4px"><span>'+(isImgB(o.b.name)?"🖼️ ":"📄 ")+'<a href="/_blob/'+esc(o.b.assetId)+'" target="_blank" rel="noopener" style="color:var(--accent)">'+esc(o.b.name)+'</a> <span class="sub">'+(o.b.code&&!anaP.includes(o.b.code)?esc(o.b.code)+" · ":"")+(o.b.datum?fmtD(o.b.datum):"")+'</span></span>'+(canW()?'<button class="btn ghost sm" data-delber="'+o.i+'">entfernen</button>':'')+'</div>';
+  if(anaP.length){
+    h += '<div class="notes">';
+    anaP.forEach(code=>{ const a=ana(code); const nm=a?(a.name||""):""; const reps=ber.map((b,i)=>({b,i})).filter(o=>(o.b.code||"")===code); const da=reps.length>0;
+      h += '<div class="note" style="padding:10px 12px"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><span><span class="chip" title="'+esc(nm)+'" style="cursor:help">'+esc(code)+'</span> '+esc(nm)+'</span>'+(da?'<span class="pill p-s3">● Ergebnis da</span>':'<span class="pill" style="opacity:.65">○ ausstehend</span>')+'</div>';
+      reps.forEach(o=>{ h+=repRow(o); });
+      if(S.assets && canW()) h += '<div style="margin-top:6px"><label class="linklike">Prüfbericht hochladen (PDF / Bild)<input type="file" class="berUp" data-code="'+esc(code)+'" accept="application/pdf,image/*" multiple hidden></label></div>';
+      h += '</div>';
+    });
+    h += '</div>';
+  } else h += '<div class="sub" style="margin-bottom:6px">Für diese Probe sind noch keine Untersuchungen angegeben. Trage sie unter „Stammdaten bearbeiten“ ein — dann erscheint hier je Untersuchung ein Feld für den Prüfbericht.</div>';
+  const extra = ber.map((b,i)=>({b,i})).filter(o=>!anaP.includes(o.b.code||""));
+  if(extra.length){ h += '<div style="margin-top:10px"><div class="sub" style="margin-bottom:2px">Weitere Prüfberichte (keiner Untersuchung zugeordnet)</div><div class="notes" style="padding:8px 12px">'+extra.map(repRow).join("")+'</div></div>'; }
+  if(S.assets && canW()) h += '<div style="margin-top:8px"><label class="linklike">Prüfbericht ohne Zuordnung hochladen<input type="file" class="berUp" data-code="" accept="application/pdf,image/*" multiple hidden></label></div>';
+  else if(canW() && !S.assets) h += '<div class="sub">Prüfberichte hochladen können Personen mit der Freigabe „Editor“.</div>';
+  if((p.ergebnisse||[]).length){ const ref = controlMeans(p);
+    h += '<details style="margin-top:12px"><summary class="sub" style="cursor:pointer">Früher erfasste Messwerte ('+p.ergebnisse.length+') anzeigen</summary><div class="tw" style="margin-top:6px"><table class="t"><thead><tr><th>Analyse</th><th>Parameter</th><th class="num">Wert</th><th>Einheit</th><th>Sollbereich</th><th>Vergleich Kontrolle</th><th>Datum</th><th></th></tr></thead><tbody>';
+    p.ergebnisse.forEach((e,i)=>{ const ev=evalSoll(e); const k=ekey(e); const r=ref[k]; h += '<tr><td><span class="chip">'+esc(e.code)+'</span></td><td>'+esc(e.parameter||"–")+'</td><td class="num">'+esc(e.wert)+'</td><td>'+esc(e.einheit||"")+'</td><td>'+ev.html+'</td><td>'+deltaHtml(e.wert,r)+'</td><td>'+fmtD(e.datum)+'</td><td>'+(canW()?'<button class="btn ghost sm" data-delerg="'+i+'">entfernen</button>':'')+'</td></tr>'; });
+    h += '</tbody></table></div></details>'; }
 
   h += notesBlock("proben", p);
   h += '<div class="mf">'+(canW()?'<button class="btn ghost" id="editP">Stammdaten bearbeiten</button>':'')+'<button class="btn" '+(back?'data-probeback':'data-close')+'>Schließen</button></div>';
@@ -1062,6 +1076,32 @@ function deltaHtml(wert, ref){
 }
 const row = (k,v) => '<tr><td style="color:var(--muted);width:38%">'+k+'</td><td>'+v+'</td></tr>';
 const sectionH = t => '<h4 style="font-size:1.1rem;font-weight:700;color:var(--fg);margin:26px 0 11px;padding:0 0 7px;border-bottom:2px solid var(--accent);display:flex;align-items:center;gap:8px"><span style="width:4px;height:1.1rem;background:var(--accent);border-radius:2px;display:inline-block"></span>'+t+'</h4>';
+
+// Mehrfachauswahl „Untersuchungen“ als Klapp-Liste (Klick öffnet, Haken + Klarname, Pfeiltasten)
+function mselVal(sel){ return sel.length? sel.map(c=>'<span class="chip" style="cursor:default;margin:1px 3px 1px 0">'+esc(c)+'</span>').join("") : '<span class="msel-ph">— anklicken und auswählen —</span>'; }
+function mselAna(selected){
+  selected = selected||[];
+  const opts = S.analysen.slice().sort((a,b)=>a.code.localeCompare(b.code));
+  return '<div class="msel" data-msel>'
+    + '<button type="button" class="msel-btn" data-mselbtn aria-expanded="false"><span class="msel-val">'+mselVal(selected)+'</span><span class="msel-caret">▾</span></button>'
+    + '<div class="msel-pop" data-mselpop hidden>'
+    + opts.map(a=>'<div class="msel-opt'+(selected.includes(a.code)?' sel':'')+'" tabindex="0" role="option"><span class="msel-box">✓</span><input type="checkbox" class="anaChk" value="'+esc(a.code)+'" '+(selected.includes(a.code)?'checked':'')+' style="display:none"><code>'+esc(a.code)+'</code><span class="nm">'+esc(a.name||"")+'</span></div>').join("")
+    + '</div></div>';
+}
+function wireMsel(){
+  if(!window.__mselGlobal){ window.__mselGlobal=true; document.addEventListener("click", e=>{ document.querySelectorAll("#modalRoot [data-msel]").forEach(root=>{ if(!root.contains(e.target)){ const pop=root.querySelector("[data-mselpop]"), btn=root.querySelector("[data-mselbtn]"); if(pop&&!pop.hidden){ pop.hidden=true; if(btn) btn.setAttribute("aria-expanded","false"); } } }); }); }
+  document.querySelectorAll("#modalRoot [data-msel]").forEach(root=>{
+    const btn=root.querySelector("[data-mselbtn]"), pop=root.querySelector("[data-mselpop]"), val=root.querySelector(".msel-val");
+    const opts=()=>[...pop.querySelectorAll(".msel-opt")];
+    const refresh=()=>{ const sel=[...pop.querySelectorAll(".anaChk:checked")].map(c=>c.value); val.innerHTML=mselVal(sel); opts().forEach(o=>o.classList.toggle("sel", o.querySelector(".anaChk").checked)); };
+    const open=v=>{ pop.hidden=!v; btn.setAttribute("aria-expanded", v?"true":"false"); if(v){ const f=opts()[0]; if(f) f.focus(); } };
+    btn.onclick=e=>{ e.preventDefault(); e.stopPropagation(); open(pop.hidden); };
+    opts().forEach((o,i)=>{ const chk=o.querySelector(".anaChk");
+      o.onclick=e=>{ e.stopPropagation(); chk.checked=!chk.checked; refresh(); };
+      o.onkeydown=e=>{ const L=opts(); if(e.key==="ArrowDown"){ e.preventDefault(); (L[i+1]||L[0]).focus(); } else if(e.key==="ArrowUp"){ e.preventDefault(); (L[i-1]||L[L.length-1]).focus(); } else if(e.key===" "||e.key==="Enter"){ e.preventDefault(); chk.checked=!chk.checked; refresh(); } else if(e.key==="Escape"){ e.preventDefault(); open(false); btn.focus(); } };
+    });
+  });
+}
 
 function notesBlock(col, doc){
   let h = sectionH("Notizen");
