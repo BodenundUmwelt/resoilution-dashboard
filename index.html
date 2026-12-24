@@ -810,7 +810,7 @@ function showSet(pid, setId){
     proben.forEach(x=>{ const k=liefName(x)||"Ohne Lieferant"; if(!groups[k]){ groups[k]=[]; order.push(k); } groups[k].push(x); });
     h += '<div class="tw"><table class="t"><thead><tr><th>Probe</th><th>Untersuchungen</th><th>Eingang</th><th>Labor</th><th>Status</th></tr></thead><tbody>';
     order.forEach(k=>{
-      h += '<tr><td colspan="5" style="font-weight:600;color:var(--accent);padding-top:12px;border-bottom:1px solid var(--line)">📍 '+esc(k)+'</td></tr>';
+      h += '<tr class="liefgroup"><td colspan="5" style="font-weight:700;color:var(--accent);background:color-mix(in srgb, var(--accent) 14%, transparent);padding:10px 12px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)">📍 '+esc(k)+'</td></tr>';
       groups[k].forEach(x=>{ h += '<tr class="click" data-probe="'+esc(x.id)+'" tabindex="0"><td class="mono">'+esc(x.nr)+'<span class="sub" style="font-family:var(--f-body)">'+esc(x.bezeichnung)+(x.variante?' · '+esc(x.variante):'')+'</span></td><td>'+(anaOf(x).map(anaChip).join("")||'<span class="sub">noch nicht angegeben</span>')+'</td><td>'+fmtD(x.eingang)+'</td><td>'+(labsOf(x)||'–')+'</td><td>'+pill(x.status,PROBEN_STATUS)+'</td></tr>'; });
     });
     h += '</tbody></table></div><p class="sub" style="margin-top:6px">Probe anklicken für Ergebnisse und Prüfberichte.</p>';
