@@ -778,14 +778,16 @@ function showSet(pid, setId){
   const proben = S.proben.filter(x=>x.projektId===pid && x.setId===setId).sort((a,b)=>(a.nr||"").localeCompare(b.nr||""));
   const isImg = n => { n=(n||"").toLowerCase(); return [".png",".jpg",".jpeg",".gif",".webp",".bmp",".svg"].some(e=>n.endsWith(e)); };
   const labsOf = x => [...new Set((x.auftraege||[]).map(a=>{const l=lab(a.labor); return l?(l.kurz||l.name):"";}).filter(Boolean))].join(", ");
+  const anaChip = c => { const a=ana(c); const tt=a? (a.name||c)+(a.wozu? " — "+a.wozu : "") : c; return '<span class="chip" title="'+esc(tt)+'" style="cursor:help">'+esc(c)+'</span>'; };
+  const anaOf = x => (Array.isArray(x.analysen)&&x.analysen.length) ? x.analysen : [...new Set([].concat(...(x.auftraege||[]).map(a=>a.analysen||[])))];
   const fileRow = (f,idx,key) => '<div class="note" style="display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap"><span>'+(isImg(f.name)?"🖼️ ":"📄 ")+'<a href="/_blob/'+esc(f.assetId)+'" target="_blank" rel="noopener" style="color:var(--accent)">'+esc(f.name)+'</a> <span class="sub">'+(f.who?esc(nameOf(f.who))+' · ':'')+fmtDT(f.when)+'</span></span>'+(canW()?'<button class="btn ghost sm" data-setdel="'+key+':'+idx+'">entfernen</button>':'')+'</div>';
   const fileList = (arr,key,emptyTxt) => arr.length ? '<div class="notes">'+arr.map((f,i)=>fileRow(f,i,key)).join("")+'</div>' : '<div class="sub" style="margin-bottom:6px">'+emptyTxt+'</div>';
   const uploadBox = (id,accept,hint) => (S.assets && canW()) ? '<div id="'+id+'" class="fotoDrop"><div class="fotoActions"><label class="linklike">Datei auswählen<input id="'+id+'-file" type="file" accept="'+accept+'" multiple hidden></label></div><div class="sub">'+hint+'</div></div>' : '';
 
-  let h = '<div class="mh"><div><span class="mono" style="color:var(--muted)">'+esc(p.nr||"")+' · '+esc(p.kurz||p.titel)+'</span><h3>'+esc(s.name)+'</h3></div><button class="xbtn" data-close aria-label="Schließen">×</button></div>';
-  const desc = p.forschungsfragen||p.erwartung||s.frage;
+  let h = '<div class="mh"><div><a href="#projekte" data-backproj style="color:var(--muted);text-decoration:none;font-size:.85rem">‹ zurück zum Projekt</a><div><span class="mono" style="color:var(--muted)">'+esc(p.nr||"")+' · '+esc(p.kurz||p.titel)+'</span><h3>'+esc(s.name)+'</h3></div></div><button class="xbtn" data-backproj aria-label="Zurück zum Projekt">×</button></div>';
+  const desc = s.frage || s.erwartung || "";
   if(desc) h += '<p class="sub" style="margin-top:-4px;white-space:pre-wrap">'+esc(desc)+'</p>';
-  if((s.analysen||[]).length) h += '<div style="margin:6px 0 2px">'+(s.analysen||[]).map(c=>'<span class="chip">'+esc(c)+'</span>').join("")+'</div>';
+  if((s.analysen||[]).length) h += '<div style="margin:6px 0 2px">'+(s.analysen||[]).map(anaChip).join("")+'<span class="sub" style="margin-left:6px">(Untersuchungen des Sets · mit Maus drüberfahren erklärt die Kürzel)</span></div>';
 
   h += sectionH("Proben in diesem Set ("+proben.length+")");
   if(proben.length){
@@ -794,7 +796,7 @@ function showSet(pid, setId){
     h += '<div class="tw"><table class="t"><thead><tr><th>Probe</th><th>Untersuchungen</th><th>Eingang</th><th>Labor</th><th>Status</th></tr></thead><tbody>';
     order.forEach(k=>{
       h += '<tr><td colspan="5" style="font-weight:600;color:var(--accent);padding-top:12px;border-bottom:1px solid var(--line)">📍 '+esc(k)+'</td></tr>';
-      groups[k].forEach(x=>{ h += '<tr class="click" data-probe="'+esc(x.id)+'" tabindex="0"><td class="mono">'+esc(x.nr)+'<span class="sub" style="font-family:var(--f-body)">'+esc(x.bezeichnung)+(x.variante?' · '+esc(x.variante):'')+'</span></td><td>'+((s.analysen||[]).map(c=>'<span class="chip">'+esc(c)+'</span>').join("")||'–')+'</td><td>'+fmtD(x.eingang)+'</td><td>'+(labsOf(x)||'–')+'</td><td>'+pill(x.status,PROBEN_STATUS)+'</td></tr>'; });
+      groups[k].forEach(x=>{ h += '<tr class="click" data-probe="'+esc(x.id)+'" tabindex="0"><td class="mono">'+esc(x.nr)+'<span class="sub" style="font-family:var(--f-body)">'+esc(x.bezeichnung)+(x.variante?' · '+esc(x.variante):'')+'</span></td><td>'+(anaOf(x).map(anaChip).join("")||'<span class="sub">noch nicht angegeben</span>')+'</td><td>'+fmtD(x.eingang)+'</td><td>'+(labsOf(x)||'–')+'</td><td>'+pill(x.status,PROBEN_STATUS)+'</td></tr>'; });
     });
     h += '</tbody></table></div><p class="sub" style="margin-top:6px">Probe anklicken für Ergebnisse und Prüfberichte.</p>';
   } else h += '<div class="sub">Diesem Set sind noch keine Proben zugeordnet.</div>';
@@ -823,8 +825,10 @@ function showSet(pid, setId){
   else h += '<div class="sub" style="margin-bottom:6px">Noch keine Sendungen verfolgt.</div>';
   if(canW()) h += '<div class="inline auf"><div class="f"><label for="sv-dienst">Dienst</label><select id="sv-dienst">'+["DHL","DPD","UPS","GLS","Hermes","Deutsche Post","Andere"].map(x=>'<option>'+x+'</option>').join("")+'</select></div><div class="f"><label for="sv-nr">Sendungsnummer</label><input id="sv-nr" placeholder="Tracking-Nr."></div><div class="f"><label for="sv-link">Link (optional)</label><input id="sv-link" placeholder="falls eigener Link"></div><button class="btn sm" id="sv-add">Hinzufügen</button></div>';
 
-  h += '<div class="mf">'+(canW()?'<button class="btn ghost" data-editset="'+esc(setId)+'" data-pid="'+esc(pid)+'">Set bearbeiten</button>':'')+'<button class="btn" data-close>Schließen</button></div>';
+  h += '<div class="mf">'+(canW()?'<button class="btn ghost" data-editset="'+esc(setId)+'" data-pid="'+esc(pid)+'">Set bearbeiten</button>':'')+'<button class="btn" data-backproj>Schließen</button></div>';
   openModal(h, ()=>showSet(pid,setId));
+  document.querySelectorAll("#modalRoot [data-backproj]").forEach(el=>el.onclick=e=>{ e.preventDefault(); showProjekt(pid); });
+  document.querySelectorAll("#modalRoot tr[data-probe]").forEach(el=>el.addEventListener("click", ev=>{ ev.stopPropagation(); showProbe(el.dataset.probe, ()=>showSet(pid,setId)); }));
 
   const saveSet = async (mut,msg)=>{ const d=clone(proj(pid)); if(!d) return; const st=(d.sets||[]).find(x=>x.id===setId); if(!st) return; mut(st); const id=d.id; delete d.id; await write("projekte",id,d); if(msg) toast(msg); };
   const q = sel => document.querySelector("#modalRoot "+sel);
@@ -881,9 +885,11 @@ function nextProbenNr(){
   return pre+String(max+1).padStart(4,"0");
 }
 
-function editProbe(id, preset){
+function editProbe(id, preset, back){
   const p = id? clone(byId(S.proben,id)) : Object.assign({nr:nextProbenNr(), eingang:todayISO(), status:"eingegangen", auftraege:[], ergebnisse:[], berichte:[], notizen:[]}, preset||{});
   const pj = proj(p.projektId);
+  const curSet = setOf(pj, p.setId);
+  const defAna = (Array.isArray(p.analysen)&&p.analysen.length) ? p.analysen : ((curSet&&curSet.analysen)||[]);
   let h = '<div class="mh"><h3>'+(id?"Probe bearbeiten":"Probe erfassen")+'</h3><button class="xbtn" data-close aria-label="Schließen">×</button></div><form id="fProbe" class="form">'
    + fld("nr","Probennummer",p.nr) + fld("eingang","Eingangsdatum",p.eingang,"","", "date")
    + '<div class="f"><label for="i-lieferantId">Lieferant</label><select id="i-lieferantId" name="lieferantId"><option value="">— wählen —</option>'+S.lieferanten.slice().sort((x,y)=>(x.name||"").localeCompare(y.name||"")).map(l=>'<option value="'+esc(l.id)+'" '+(p.lieferantId===l.id?"selected":"")+'>'+esc(l.name+(l.ort?" · "+l.ort:""))+'</option>').join("")+'</select><small>'+(p.lieferant&&!p.lieferantId?'Bisher als Text: '+esc(p.lieferant)+'. ':'')+'Neue Lieferanten unter „Lieferanten“ anlegen.</small></div>'
@@ -891,6 +897,7 @@ function editProbe(id, preset){
    + fld("bezeichnung","Bezeichnung der Probe",p.bezeichnung,"full",true)
    + '<div class="f"><label for="i-projektId">Projekt</label><select id="i-projektId" name="projektId"><option value="">— wählen —</option>'+S.projekte.map(x=>'<option value="'+esc(x.id)+'" '+(p.projektId===x.id?"selected":"")+'>'+esc(x.nr+" · "+(x.kurz||x.titel))+'</option>').join("")+'</select></div>'
    + '<div class="f"><label for="i-setId">Analyseset</label><select id="i-setId" name="setId">'+setOptions(pj,p.setId)+'</select></div>'
+   + '<div class="f full"><label>Durchgeführte Untersuchungen an dieser Probe</label><div class="checks" id="anaPick">'+S.analysen.slice().sort((x,y)=>x.code.localeCompare(y.code)).map(a=>'<label title="'+esc((a.name||"")+(a.wozu? " — "+a.wozu:""))+'"><input type="checkbox" class="anaChk" value="'+esc(a.code)+'" '+(defAna.includes(a.code)?"checked":"")+'> '+esc(a.code)+(a.name?' <span class="sub">'+esc(a.name)+'</span>':'')+'</label>').join("")+'</div><small>Aus dem Analyseset vorbelegt. Hier anpassen, was an dieser Probe wirklich gemacht wurde — das steht dann in der Set-Übersicht in der Spalte „Untersuchungen“.</small></div>'
    + fld("variante","Variante / Dosierung",p.variante,"","z.B. + Diatomit 10 %, Wiederholung B")
    + fld("lagerort","Lagerort",p.lagerort,"","z.B. Regal 2, Kühlraum")
    + sel("status","Status",PROBEN_STATUS.map(x=>x[0]),p.status)
@@ -905,19 +912,21 @@ function editProbe(id, preset){
     if(!f.bezeichnung){ toast("Bitte eine Bezeichnung angeben."); return; }
     if(!id && S.proben.some(x=>x.nr===f.nr)){ toast("Die Probennummer gibt es schon."); return; }
     const notiz = f.notiz; delete f.notiz;
-    Object.assign(p,f); p.kontrolle = !!$("#i-kontrolle").checked; delete p.id;
+    Object.assign(p,f); p.kontrolle = !!$("#i-kontrolle").checked; p.analysen = [...document.querySelectorAll("#modalRoot .anaChk:checked")].map(c=>c.value); delete p.id;
     if(!id){ p.erfasstVon=S.meId||""; p.erfasstAm=new Date().toISOString(); if(notiz) p.notizen=[{when:p.erfasstAm, who:S.meId||"", text:notiz}]; }
     const docId = id || S.db.collection("proben").doc().id;
-    await write("proben", docId, p); toast(id?"Probe gespeichert":"Probe "+p.nr+" erfasst"); showProbe(docId);
+    await write("proben", docId, p); toast(id?"Probe gespeichert":"Probe "+p.nr+" erfasst"); showProbe(docId, back);
   };
   wireDelete(async()=>{ await remove("proben",id); closeModal(); toast("Probe gelöscht"); });
 }
 function setOptions(pj, cur){ return '<option value="">— ohne Set —</option>'+((pj&&pj.sets)||[]).map(s=>'<option value="'+esc(s.id)+'" '+(cur===s.id?"selected":"")+'>'+esc(s.name)+'</option>').join(""); }
 
-function showProbe(id){
-  const p = byId(S.proben,id); if(!p){ closeModal(); return; }
+function showProbe(id, back){
+  const p = byId(S.proben,id); if(!p){ if(back) back(); else closeModal(); return; }
   const pj = proj(p.projektId), s = setOf(pj,p.setId);
-  let h = '<div class="mh"><div><span class="mono" style="color:var(--muted)">'+esc(p.nr)+'</span> '+pill(p.status,PROBEN_STATUS)+'<h3>'+esc(p.bezeichnung)+'</h3></div><button class="xbtn" data-close aria-label="Schließen">×</button></div>';
+  const backBtn = back? '<button class="xbtn" data-probeback aria-label="Zurück">×</button>' : '<button class="xbtn" data-close aria-label="Schließen">×</button>';
+  const backLink = back? '<a href="#" data-probeback style="color:var(--muted);text-decoration:none;font-size:.85rem">‹ zurück zum Set</a>' : '';
+  let h = '<div class="mh"><div>'+backLink+'<div><span class="mono" style="color:var(--muted)">'+esc(p.nr)+'</span> '+pill(p.status,PROBEN_STATUS)+'<h3>'+esc(p.bezeichnung)+'</h3></div></div>'+backBtn+'</div>';
   h += '<div class="tw"><table class="t"><tbody>'
     + row("Projekt", pj? esc(pj.nr+" · "+pj.titel):"–") + row("Analyseset", s? esc(s.name):"–")
     + row("Lieferant", p.lieferantId&&lief(p.lieferantId)? '<a href="#lieferanten" data-lief="'+esc(p.lieferantId)+'" style="color:var(--accent)">'+esc(liefName(p))+'</a>' : esc(liefName(p)||"–")) + row("Materialart", esc(p.material||"–")) + row("Variante / Dosierung", esc(p.variante||"–"))
@@ -986,8 +995,9 @@ function showProbe(id){
   else if(canW()) h += '<div class="sub">Prüfberichte hochladen können Personen mit der Freigabe „Editor“.</div>';
 
   h += notesBlock("proben", p);
-  h += '<div class="mf">'+(canW()?'<button class="btn ghost" id="editP">Stammdaten bearbeiten</button>':'')+'<button class="btn" data-close>Schließen</button></div>';
-  openModal(h, ()=>showProbe(id));
+  h += '<div class="mf">'+(canW()?'<button class="btn ghost" id="editP">Stammdaten bearbeiten</button>':'')+'<button class="btn" '+(back?'data-probeback':'data-close')+'>Schließen</button></div>';
+  openModal(h, ()=>showProbe(id, back));
+  document.querySelectorAll("#modalRoot [data-probeback]").forEach(el=>el.onclick=e=>{ e.preventDefault(); back(); });
 
   const save = async (mut, msg) => { const d=clone(byId(S.proben,id)); delete d.id; mut(d); await write("proben",id,d); if(msg) toast(msg); };
   const q = s => document.querySelector("#modalRoot "+s);
@@ -1000,15 +1010,15 @@ function showProbe(id){
       try{ const r=await S.assets.upload(file); await save(d=>{ d.fotos=d.fotos||[]; d.fotos.push({assetId:r.id, name:file.name, when:new Date().toISOString(), who:S.meId||""}); }); ok++; }
       catch(e){ const m={too_large:"Ein Bild ist zu groß (max. 20 MB).",unsupported_type:"Dieser Dateityp wird nicht unterstützt.",quota_or_state:"Der Speicher ist voll.",rate_limited:"Zu viele Uploads, bitte kurz warten."}; toast(m[e&&e.code]||"Upload fehlgeschlagen."); }
     }
-    if(ok){ toast(ok===1?"Foto hinzugefügt":ok+" Fotos hinzugefügt"); showProbe(id); }
+    if(ok){ toast(ok===1?"Foto hinzugefügt":ok+" Fotos hinzugefügt"); showProbe(id, back); }
     else if(drop) drop.classList.remove("busy");
   };
   if(q("#fotoInput")) q("#fotoInput").onchange = e => uploadFotos(e.target.files);
   if(q("#fotoCam")) q("#fotoCam").onchange = e => uploadFotos(e.target.files);
   const fdrop=q("#fotoDrop");
   if(fdrop){ ["dragenter","dragover"].forEach(ev=>fdrop.addEventListener(ev,e=>{ e.preventDefault(); fdrop.classList.add("drag"); })); fdrop.addEventListener("dragleave",e=>{ if(!fdrop.contains(e.relatedTarget)) fdrop.classList.remove("drag"); }); fdrop.addEventListener("drop",e=>{ e.preventDefault(); fdrop.classList.remove("drag"); if(e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files.length) uploadFotos(e.dataTransfer.files); }); }
-  document.querySelectorAll("#modalRoot [data-delfoto]").forEach(el=>el.onclick=()=>{ save(d=>{ (d.fotos||[]).splice(+el.dataset.delfoto,1); },"Foto entfernt").then(()=>showProbe(id)); });
-  if(q("#editP")) q("#editP").onclick = ()=>editProbe(id);
+  document.querySelectorAll("#modalRoot [data-delfoto]").forEach(el=>el.onclick=()=>{ save(d=>{ (d.fotos||[]).splice(+el.dataset.delfoto,1); },"Foto entfernt").then(()=>showProbe(id, back)); });
+  if(q("#editP")) q("#editP").onclick = ()=>editProbe(id, null, back);
   if(q("#addAuf")) q("#addAuf").onclick = ()=>{ const an=q("#na-an").value.split(/[,\s]+/).map(x=>x.trim()).filter(Boolean); if(!an.length){ toast("Bitte Analysen angeben."); return; } const st=q("#na-st").value; save(d=>{ d.auftraege=d.auftraege||[]; d.auftraege.push({labor:q("#na-lab").value, analysen:an, gramm:q("#na-gramm").value.trim(), versand:q("#na-vers").value, erwartet:q("#na-erw").value, status:st}); if(st==="versandt"&&(d.status==="eingegangen"||d.status==="in Vorbereitung")) d.status="beim Labor"; },"Auftrag angelegt"); };
   if(q("#autoAuf")) q("#autoAuf").onclick = ()=>{ const groups={}; (s.analysen||[]).forEach(c=>{ const a=ana(c); const l=a&&a.labor? a.labor : "offen"; (groups[l]=groups[l]||[]).push(c); });
     if(groups.offen){ toast("Für "+groups.offen.join(", ")+" ist kein Labor hinterlegt."); }
@@ -1051,7 +1061,7 @@ function deltaHtml(wert, ref){
   return '<span class="mono" style="color:'+(Math.abs(d)<5?"var(--muted)":d>0?"var(--s1)":"var(--s2)")+'">'+s+'</span><span class="sub">Kontrolle '+ref.toLocaleString("de-DE",{maximumFractionDigits:3})+'</span>';
 }
 const row = (k,v) => '<tr><td style="color:var(--muted);width:38%">'+k+'</td><td>'+v+'</td></tr>';
-const sectionH = t => '<h4 style="font-family:var(--f-mono);font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:20px 0 8px">'+t+'</h4>';
+const sectionH = t => '<h4 style="font-size:1.1rem;font-weight:700;color:var(--fg);margin:26px 0 11px;padding:0 0 7px;border-bottom:2px solid var(--accent);display:flex;align-items:center;gap:8px"><span style="width:4px;height:1.1rem;background:var(--accent);border-radius:2px;display:inline-block"></span>'+t+'</h4>';
 
 function notesBlock(col, doc){
   let h = sectionH("Notizen");
