@@ -992,7 +992,7 @@ function showProbe(id, back){
   if(anaP.length){
     h += '<div class="notes">';
     anaP.forEach(code=>{ const a=ana(code); const nm=a?(a.name||""):""; const reps=ber.map((b,i)=>({b,i})).filter(o=>(o.b.code||"")===code); const da=reps.length>0;
-      h += '<div class="note" style="padding:10px 12px"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><span><span class="chip" title="'+esc(nm)+'" style="cursor:help">'+esc(code)+'</span> '+esc(nm)+'</span>'+(da?'<span class="pill p-s3">● Ergebnis da</span>':'<span class="pill" style="opacity:.65">○ ausstehend</span>')+'</div>';
+      h += '<div class="note" style="padding:10px 12px"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><span><span class="chip" title="'+esc(nm)+'" style="cursor:default">'+esc(code)+'</span> '+esc(nm)+'</span>'+(da?'<span class="pill p-s3">● Ergebnis da</span>':'<span class="pill" style="opacity:.65">○ ausstehend</span>')+'</div>';
       reps.forEach(o=>{ h+=repRow(o); });
       if(S.assets && canW()) h += '<div style="margin-top:6px"><label class="linklike">Prüfbericht hochladen (PDF / Bild)<input type="file" class="berUp" data-code="'+esc(code)+'" accept="application/pdf,image/*" multiple hidden></label></div>';
       h += '</div>';
@@ -1041,6 +1041,17 @@ function showProbe(id, back){
   document.querySelectorAll("#modalRoot [data-delauf]").forEach(el=>el.onclick=()=>save(d=>d.auftraege.splice(+el.dataset.delauf,1),"Auftrag entfernt"));
   if(q("#addErg")) q("#addErg").onclick = ()=>{ const w=q("#ne-wert").value.trim(); if(!w){ toast("Bitte einen Wert eintragen."); return; } save(d=>{ d.ergebnisse=d.ergebnisse||[]; d.ergebnisse.push({code:q("#ne-code").value, parameter:q("#ne-par").value.trim(), wert:w, einheit:q("#ne-einh").value.trim(), labor:q("#ne-lab").value, datum:q("#ne-dat").value}); },"Ergebnis eingetragen"); };
   document.querySelectorAll("#modalRoot [data-delerg]").forEach(el=>el.onclick=()=>save(d=>d.ergebnisse.splice(+el.dataset.delerg,1),"Ergebnis entfernt"));
+  const uploadBerichte = async (files, code) => {
+    const arr=[...files].filter(Boolean); if(!arr.length) return;
+    let ok=0;
+    for(const file of arr){
+      try{ const r=await S.assets.upload(file); await save(d=>{ d.berichte=d.berichte||[]; d.berichte.push({assetId:r.id, name:file.name, code:code||"", datum:todayISO(), who:S.meId||""}); }); ok++; }
+      catch(e){ const m={too_large:"Die Datei ist zu groß (max. 20 MB).",unsupported_type:"Dieser Dateityp wird nicht unterstützt. Bitte PDF oder Bild.",quota_or_state:"Der Speicher ist voll.",rate_limited:"Zu viele Uploads, bitte kurz warten."}; toast(m[e&&e.code]||"Upload fehlgeschlagen."); }
+    }
+    if(ok){ toast(ok===1?"Prüfbericht hinzugefügt":ok+" Prüfberichte hinzugefügt"); showProbe(id, back); }
+  };
+  document.querySelectorAll("#modalRoot .berUp").forEach(inp=>inp.onchange=e=>uploadBerichte(e.target.files, inp.dataset.code));
+  document.querySelectorAll("#modalRoot [data-delber]").forEach(el=>el.onclick=()=>save(d=>{ (d.berichte||[]).splice(+el.dataset.delber,1); },"Prüfbericht entfernt").then(()=>showProbe(id, back)));
   if(q("#addBer")) q("#addBer").onclick = async ()=>{ const file=q("#nb-file").files[0]; if(!file){ toast("Bitte eine Datei wählen."); return; }
     const btn=q("#addBer"); btn.disabled=true; btn.textContent="Lädt …";
     try { const r = await S.assets.upload(file); await save(d=>{ d.berichte=d.berichte||[]; d.berichte.push({assetId:r.id, name:file.name, labor:q("#nb-lab").value, berichtNr:q("#nb-nr").value.trim(), datum:q("#nb-dat").value}); },"Prüfbericht gespeichert"); }
